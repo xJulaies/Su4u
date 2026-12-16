@@ -1,18 +1,19 @@
-name: Deploy Su4u to GitHub Pages
+name: Su4u CI and Pages
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
 
 permissions:
   contents: read
 
 concurrency:
-  group: github-pages
-  cancel-in-progress: false
+  group: su4u-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
+    name: Build and check
     runs-on: ubuntu-latest
 
     steps:
@@ -31,11 +32,13 @@ jobs:
 
       - run: npm run build
         env:
-          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ github.ref == 'refs/heads/main' && secrets.VITE_CLERK_PUBLISHABLE_KEY || '' }}
 
       - run: npx playwright install --with-deps
+        if: github.ref == 'refs/heads/main'
 
       - run: npm run test:e2e
+        if: github.ref == 'refs/heads/main'
         id: playwright
         env:
           CI: "true"
@@ -51,12 +54,15 @@ jobs:
           retention-days: 7
 
       - run: cp dist/index.html dist/404.html
+        if: github.ref == 'refs/heads/main'
 
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
         with:
           path: dist
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:

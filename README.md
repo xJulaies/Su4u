@@ -273,6 +273,15 @@ npm run test:all
 
 The end-to-end command builds and previews the production application locally. It requires the same Clerk publishable key as the application.
 
+## Branch workflow
+
+1. Switch to `main`, sync it with `git pull --ff-only`, and create a branch for the task.
+2. Push the branch and open a pull request targeting `main`. Each branch push runs **Build and check**, which runs ESLint, tests with coverage, and the production build.
+3. If `main` has moved, update your branch from `main` and push again. Squash-merge the pull request once the checks pass.
+4. Switch back to `main` and run `git pull --ff-only` before starting the next task.
+
+To enforce the merge gate, require pull requests and the **Build and check** status on `main` after the check has run on a branch.
+
 ## Current deployment
 
 The current GitHub Pages deployment uses the `/Su4u` project base path.
@@ -287,7 +296,7 @@ base: "/Su4u";
 basepath: "/Su4u";
 ```
 
-Clerk authentication URLs currently use the same base path. The deployment workflow builds on pushes to `main`, copies `dist/index.html` to `dist/404.html` for SPA fallback behavior, and publishes `dist` through GitHub Pages.
+Clerk authentication URLs currently use the same base path. Pushes to `main`, including pull request merges, run the branch checks and the Playwright suite. Once all checks pass, the workflow copies `dist/index.html` to `dist/404.html` for SPA fallback behavior and publishes `dist` through GitHub Pages.
 
 Deployment-specific paths must remain separate from Sudoku domain behavior so the application can migrate to different hosting when a backend is introduced.
 
