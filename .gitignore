@@ -27,3 +27,7 @@ blob-report
 *.njsproj
 *.sln
 *.sw?
+
+# Local agent instructions
+/AGENTS.md
+/AGENTS.web.md
