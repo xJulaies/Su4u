@@ -148,15 +148,7 @@ Current protected route:
 
 - `/dashboard`
 
-`src/routes/_authenticated.tsx` is a pathless protected layout. It reads Clerk authentication from the TanStack Router context and redirects signed-out visitors to the sign-in flow.
-
-```text
-ClerkProvider
-  -> App useAuth()
-  -> RouterProvider context
-  -> authenticated beforeLoad guard
-  -> protected route
-```
+`src/routes/_authenticated.tsx` is a pathless protected layout. It waits for Clerk on account routes, renders the dashboard only for signed-in users, and redirects signed-out visitors to sign-in. The public router and Sudoku game render while Clerk initializes or when it is unavailable.
 
 Professional V1 will add a public Daily route, account settings, and a dedicated not-found experience.
 
@@ -165,7 +157,6 @@ Professional V1 will add a public Daily route, account settings, and a dedicated
 The application uses `@clerk/react` consistently for:
 
 - `ClerkProvider`
-- `useAuth`
 - `Show`
 - `UserButton`
 - `SignIn`
@@ -173,7 +164,7 @@ The application uses `@clerk/react` consistently for:
 
 Do not mix `@clerk/react` with `@clerk/clerk-react`; they provide separate contexts.
 
-The application currently requires:
+Set this variable to enable account features:
 
 ```text
 VITE_CLERK_PUBLISHABLE_KEY=...
@@ -197,7 +188,7 @@ npm install
 
 ### Configure authentication
 
-Provide `VITE_CLERK_PUBLISHABLE_KEY` through the local Vite environment before starting the application.
+Guest play works without a Clerk key. To test sign-in, sign-up, or the authenticated dashboard, provide `VITE_CLERK_PUBLISHABLE_KEY` through the local Vite environment.
 
 ### Start the development server
 
@@ -271,7 +262,7 @@ Run coverage and end-to-end tests together:
 npm run test:all
 ```
 
-The end-to-end command builds and previews the production application locally. It requires the same Clerk publishable key as the application.
+The end-to-end command builds and previews the production application locally. Guest gameplay tests run with or without a Clerk publishable key.
 
 ## Branch workflow
 

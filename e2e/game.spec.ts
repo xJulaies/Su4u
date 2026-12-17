@@ -1,5 +1,50 @@
 import { expect, test } from "@playwright/test";
 
+test("keeps guest Sudoku playable when external services are unavailable", async ({
+  page,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error("The app base URL is required");
+
+  const appOrigin = new URL(baseURL).origin;
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).origin === appOrigin
+      ? route.continue()
+      : route.abort(),
+  );
+
+  await page.goto("game");
+  const cells = page.locator("button[data-row][data-col]");
+  await expect(cells).toHaveCount(81);
+  const editableCellIndex = await cells.evaluateAll((elements) =>
+    elements.findIndex((element) => element.textContent?.trim() === ""),
+  );
+  expect(editableCellIndex).toBeGreaterThanOrEqual(0);
+  const editableCell = cells.nth(editableCellIndex);
+  await editableCell.click();
+  await page.getByRole("button", { name: "Notes off" }).click();
+  const noteButton = page
+    .locator("button:not([data-row]):enabled")
+    .filter({ hasText: /^[1-9]$/ })
+    .first();
+  const note = (await noteButton.innerText()).trim();
+  await noteButton.click();
+  await expect(editableCell).toContainText(note);
+
+  await page.goto("dashboard");
+  const playLink = page.getByRole("link", { name: "Play Sudoku" });
+  await expect(playLink).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toHaveCount(0);
+
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "change Theme" }).press("Enter");
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await expect(playLink).toBeVisible();
+  await playLink.press("Enter");
+  await expect(cells).toHaveCount(81);
+});
+
 test("supports the current public Sudoku flow", async ({ page }) => {
   await page.goto("game");
 
