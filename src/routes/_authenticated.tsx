@@ -1,23 +1,17 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { Show } from "@clerk/react";
+import { createFileRoute, Navigate, Outlet } from "@tanstack/react-router";
+import { AccountAvailability } from "../features/auth/components/templates/accountAvailability.tpl";
 
 export const Route = createFileRoute("/_authenticated")({
-  beforeLoad: ({ context }) => {
-    const { auth } = context;
-
-    if (!auth.isSignedIn) {
-      throw redirect({
-        to: "/sign-in/$",
-      });
-    }
-
-    return {
-      userId: auth.userId,
-    };
-  },
-
   component: AuthenticatedLayout,
 });
 
 function AuthenticatedLayout() {
-  return <Outlet />;
+  return (
+    <AccountAvailability>
+      <Show when="signed-in" fallback={<Navigate to="/sign-in/$" />}>
+        <Outlet />
+      </Show>
+    </AccountAvailability>
+  );
 }

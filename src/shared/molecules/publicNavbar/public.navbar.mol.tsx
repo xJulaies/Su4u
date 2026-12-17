@@ -5,6 +5,7 @@ import { NavbarLink } from "../../atoms/navbar/public.navbarLink.atm";
 import { useTheme } from "../../lib/hooks/useTheme";
 import { SignInLink } from "../../atoms/navbar/signIn";
 import { Show, UserButton } from "@clerk/react";
+import { CLERK_PUBLISHABLE_KEY } from "../../../settings/clerk.settings";
 
 export function PublicNavbar() {
   const { theme, toggleTheme } = useTheme();
@@ -38,12 +39,16 @@ export function PublicNavbar() {
         <div className="justify-self-end">
           <div className="flex items-center gap-2">
             <ChangeThemeBtn theme={theme} onClick={handleThemeBtn} />
-            <Show when="signed-out">
-              <SignInLink text="Sign In" />
-            </Show>
-            <Show when="signed-in">
-              <UserButton />
-            </Show>
+            {CLERK_PUBLISHABLE_KEY && (
+              <>
+                <Show when="signed-out">
+                  <SignInLink text="Sign In" />
+                </Show>
+                <Show when="signed-in">
+                  <UserButton />
+                </Show>
+              </>
+            )}
           </div>
         </div>
       </nav>

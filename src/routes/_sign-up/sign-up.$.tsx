@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AccountAvailability } from "../../features/auth/components/templates/accountAvailability.tpl";
 import { ClerkSignUp } from "../../features/auth/components/templates/signUpLayout/signUp.layout.tpl";
 
 export const Route = createFileRoute("/_sign-up/sign-up/$")({
@@ -6,5 +7,9 @@ export const Route = createFileRoute("/_sign-up/sign-up/$")({
 });
 
 function RouteComponent() {
-  return <ClerkSignUp />;
+  return (
+    <AccountAvailability>
+      <ClerkSignUp />
+    </AccountAvailability>
+  );
 }

@@ -89,7 +89,7 @@ Professional V1 does not include:
 | Hint mode | Planned | No mode selection or hint system exists. |
 | Persistence and synchronization | Planned | Active games and statistics are not persisted. No backend exists. |
 | Daily Sudoku | Planned | No Daily puzzle or calendar exists. |
-| Authentication | Partial | Clerk sign-in, sign-up, signed-in UI, and a protected route exist. Account lifecycle and guest-data transfer are missing. |
+| Authentication | Partial | Clerk sign-in, sign-up, signed-in UI, and a protected route exist. Public gameplay works without Clerk configuration or availability. Account lifecycle and guest-data transfer are missing. |
 | Dashboard | Planned | A protected placeholder exists without product functionality. |
 | Statistics | Partial | The current game displays elapsed time only. Persistent aggregate statistics are missing. |
 | Localization | Planned | UI content is currently hard-coded primarily in English. |
