@@ -171,6 +171,7 @@ test("keeps guest Sudoku playable when external services are unavailable", async
   await expect(root).toHaveAttribute("data-theme", "light");
   await expect(playLink).toBeVisible();
   await playLink.press("Enter");
+  await page.getByRole("button", { name: "Continue", exact: true }).press("Enter");
   await expect(cells).toHaveCount(81);
 });
 

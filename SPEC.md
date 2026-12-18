@@ -87,7 +87,7 @@ Professional V1 does not include:
 | Core game input | Partial | Cell selection, number entry, locked correct values, completed-number controls, notes, automatic peer-note cleanup, immediate errors, restart, active-time measurement, manual pause and continue, automatic pause when the browser tab is hidden, and completion exist. Delete controls, mistake counting, and complete keyboard input remain missing. |
 | Highlighting | Partial | Selected, peer, and matching-value highlighting exist. The visual distinction between original givens and player-solved values still needs refinement and complete accessibility verification. |
 | Hint mode | Planned | No mode selection or hint system exists. |
-| Persistence and synchronization | Planned | Active games and statistics are not persisted. No backend exists. |
+| Persistence and synchronization | Partial | The current game is saved locally and restored paused, with validation and save-failure feedback. Statistics, cloud synchronization, and the complete V1 persistence metadata remain pending. No backend exists. |
 | Daily Sudoku | Planned | No Daily puzzle or calendar exists. |
 | Authentication | Partial | Clerk sign-in, sign-up, signed-in UI, and a protected route exist. Public gameplay works without Clerk configuration or availability. Account lifecycle and guest-data transfer are missing. |
 | Dashboard | Planned | A protected placeholder exists without product functionality. |

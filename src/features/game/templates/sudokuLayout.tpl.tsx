@@ -23,6 +23,9 @@ export function SudokuLayout() {
     elapsedSeconds,
     isPaused,
     isCompleted,
+    hasSaveError,
+    hasLoadError,
+    hasSaveConflict,
     completedValues,
     hasProgress,
     currentDifficulty,
@@ -69,6 +72,34 @@ export function SudokuLayout() {
             />
           )}
           <section className={styles.playArea}>
+            {hasLoadError && (
+              <div className="space-y-2 text-center text-text">
+                <p role="status">
+                  Your saved game could not be loaded. It has been preserved.
+                  This temporary game will not be saved. Reloading will discard
+                  this temporary game and retry loading your save.
+                </p>
+                <button
+                  type="button"
+                  className={styles.dialogSecondaryButton}
+                  onClick={() => window.location.reload()}
+                >
+                  Reload saved game
+                </button>
+              </div>
+            )}
+            {hasSaveConflict && (
+              <p role="status" className="text-center text-text">
+                Another tab changed your saved game. Saving here is paused to protect
+                that progress. Continue in the other tab or reload this page to load it.
+              </p>
+            )}
+            {hasSaveError && !hasLoadError && (
+              <p role="status" className="text-center text-text">
+                Your progress could not be saved in this browser.
+                Keep this game open to avoid losing progress.
+              </p>
+            )}
             <SudokuStats
               elapsedSeconds={elapsedSeconds}
               isPaused={isPaused}

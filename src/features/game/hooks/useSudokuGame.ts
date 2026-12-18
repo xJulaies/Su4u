@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { generateSudokuBoard } from "../lib/sudokuGenerator";
 import {
   createInitialSudokuGameState,
@@ -9,13 +9,82 @@ import {
   getCompletedSudokuValues,
   hasSudokuProgress,
 } from "../lib/sudokuBoardState";
+import { loadSudokuGame, saveSudokuGame } from "../lib/sudokuGameStorage";
+import type { TSudokuGameState } from "../lib/sudokuGameReducer";
+
+function restoreGame(saved: ReturnType<typeof loadSudokuGame>): TSudokuGameState {
+  return saved.status === "loaded"
+    ? saved.state
+    : createInitialSudokuGameState("medium");
+}
 
 export function useSudokuGame() {
+  const [savedGame] = useState(loadSudokuGame);
+  const hasLoadError = savedGame.status === "failed" || savedGame.status === "invalid";
+  const [hasSaveError, reportSaveError] = useReducer(
+    (_previous: boolean, failed: boolean) => failed,
+    savedGame.status === "failed",
+  );
   const [state, dispatch] = useReducer(
     sudokuGameReducer,
-    "medium",
-    createInitialSudokuGameState,
+    savedGame,
+    restoreGame,
   );
+  const latestState = useRef(state);
+  const expectedSnapshot = useRef(
+    savedGame.status === "loaded" ? savedGame.snapshot : null,
+  );
+  const [hasSaveConflict, reportSaveConflict] = useReducer(
+    (_previous: boolean, conflicted: boolean) => conflicted,
+    false,
+  );
+
+  const persistGame = useCallback((game: TSudokuGameState, notify: boolean) => {
+    if (hasLoadError) return;
+    function reportFailure() {
+      if (notify) reportSaveError(true);
+    }
+
+    try {
+      if (!navigator.locks) {
+        reportFailure();
+        return;
+      }
+      void navigator.locks.request("su4u.active-game", () => {
+        const result = saveSudokuGame(
+          game, undefined, Date.now(), expectedSnapshot.current,
+        );
+        if (result.status === "saved") expectedSnapshot.current = result.snapshot;
+        if (notify) {
+          reportSaveError(result.status === "failed");
+          reportSaveConflict(result.status === "conflict");
+        }
+      }).catch(reportFailure);
+    } catch {
+      reportFailure();
+    }
+  }, [hasLoadError]);
+
+  useLayoutEffect(() => {
+    latestState.current = state;
+    persistGame(state, true);
+  }, [state, persistGame]);
+
+  useEffect(() => {
+    function savePausedGame() {
+      const paused = sudokuGameReducer(latestState.current, {
+        type: "gamePaused",
+        now: performance.now(),
+      });
+      persistGame(paused, false);
+    }
+
+    window.addEventListener("pagehide", savePausedGame);
+    return () => {
+      window.removeEventListener("pagehide", savePausedGame);
+      savePausedGame();
+    };
+  }, [persistGame]);
 
   useEffect(() => {
     if (state.isCompleted || state.isPaused) return;
@@ -114,6 +183,9 @@ export function useSudokuGame() {
     elapsedSeconds: Math.floor(state.elapsedMilliseconds / 1000),
     isPaused: state.isPaused,
     isCompleted: state.isCompleted,
+    hasSaveError,
+    hasLoadError,
+    hasSaveConflict,
     currentDifficulty: state.currentDifficulty,
     completedValues: getCompletedSudokuValues(state.board),
     hasProgress: hasSudokuProgress(state.board),
