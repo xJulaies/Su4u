@@ -25,6 +25,10 @@
 .controls {
   display: flex;
   width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -74,6 +78,21 @@
   background: var(--theme-border);
   box-shadow: 0 1.25rem 2.5rem
     color-mix(in srgb, var(--theme-primary) 20%, transparent);
+}
+
+.pausedBoard {
+  display: flex;
+  aspect-ratio: 1;
+  align-items: center;
+  justify-content: center;
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  font-weight: 800;
+}
+
+.pauseButton:focus-visible {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 3px;
 }
 
 .cell {
@@ -162,7 +181,8 @@
   justify-content: center;
 }
 
-.notesToggle {
+.notesToggle,
+.pauseButton {
   cursor: pointer;
   border: 1px solid var(--theme-border);
   border-radius: 999px;
@@ -181,7 +201,8 @@
     box-shadow 150ms ease;
 }
 
-.notesToggle:hover {
+.notesToggle:hover,
+.pauseButton:hover {
   transform: translateY(-1px);
   border-color: var(--theme-primary);
   box-shadow: 0 1rem 2rem
@@ -286,6 +307,15 @@
 .newGameButton:active {
   transform: translateY(0);
   filter: brightness(0.98);
+}
+
+.pauseButton:disabled,
+.notesToggle:disabled,
+.numberButton:disabled,
+.newGameButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  transform: none;
 }
 
 .gameDialog {
@@ -494,5 +524,15 @@
   .gameShell {
     flex-direction: column;
     gap: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pauseButton {
+    transition: none;
+  }
+
+  .pauseButton:hover {
+    transform: none;
   }
 }

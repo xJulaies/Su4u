@@ -21,11 +21,14 @@ export function SudokuLayout() {
     handleNotesToggle,
     handleNumber,
     elapsedSeconds,
+    isPaused,
     isCompleted,
     completedValues,
     hasProgress,
     currentDifficulty,
     handleRestartBoard,
+    handlePause,
+    handleResume,
   } = useSudokuGame();
 
   function handleRestart() {
@@ -38,6 +41,16 @@ export function SudokuLayout() {
     setIsGameDialogOpen(false);
   }
 
+  function handlePauseToggle() {
+    if (isPaused) {
+      setIsGameDialogOpen(false);
+      handleResume();
+      return;
+    }
+
+    handlePause();
+  }
+
   return (
     <PublicLayout>
       <section className={styles.layout}>
@@ -47,7 +60,7 @@ export function SudokuLayout() {
             elapsedSeconds={elapsedSeconds}
             onPlayAgain={() => handleGenerateBoard(currentDifficulty)}
           />
-          {isGameDialogOpen && (
+          {isGameDialogOpen && !isPaused && (
             <SudokuNewGameDialog
               hasProgress={hasProgress}
               onClose={() => setIsGameDialogOpen(false)}
@@ -56,27 +69,39 @@ export function SudokuLayout() {
             />
           )}
           <section className={styles.playArea}>
-            <SudokuStats elapsedSeconds={elapsedSeconds} />
-            <SudokuBoard
-              board={board}
-              selectedCell={selectedCell}
-              onCellClick={handleCellClick}
+            <SudokuStats
+              elapsedSeconds={elapsedSeconds}
+              isPaused={isPaused}
+              isCompleted={isCompleted}
+              onPauseToggle={handlePauseToggle}
             />
+            {isPaused ? (
+              <div className={`${styles.board} ${styles.pausedBoard}`}>
+                <p role="status">Game paused</p>
+              </div>
+            ) : (
+              <SudokuBoard
+                board={board}
+                selectedCell={selectedCell}
+                onCellClick={handleCellClick}
+              />
+            )}
 
-            <section className={styles.controls}>
+            <fieldset className={styles.controls} disabled={isPaused}>
               <SudokuNotesToggle
                 isActive={notesMode}
                 onClick={handleNotesToggle}
               />
               <SudokuNumberPad
-                completedValues={completedValues}
+                completedValues={isPaused ? [] : completedValues}
                 onNumberClick={handleNumber}
               />
-            </section>
+            </fieldset>
           </section>
 
           <aside className={styles.sidePanel}>
             <SudokuNewGameButton
+              isDisabled={isPaused}
               onClick={() => setIsGameDialogOpen(true)}
             />
           </aside>

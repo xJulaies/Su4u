@@ -18,16 +18,69 @@ export function useSudokuGame() {
   );
 
   useEffect(() => {
-    if (state.isCompleted) return;
+    if (state.isCompleted || state.isPaused) return;
 
-    const timerId = window.setInterval(() => {
-      dispatch({ type: "tickTimer" });
-    }, 1000);
+    if (document.hidden) {
+      dispatch({ type: "gamePaused", now: performance.now() });
+      return;
+    }
+
+    if (state.timerUpdatedAt === null) {
+      dispatch({ type: "tickTimer", now: performance.now() });
+      return;
+    }
+
+    function tickTimer() {
+      dispatch({
+        type: document.hidden ? "gamePaused" : "tickTimer",
+        now: performance.now(),
+      });
+    }
+
+    const remaining = 1000 - (state.elapsedMilliseconds % 1000);
+    const delay = Math.max(
+      0,
+      Math.ceil(state.timerUpdatedAt + remaining - performance.now()),
+    );
+    let intervalId: number | undefined;
+    const timeoutId = window.setTimeout(() => {
+      tickTimer();
+      intervalId = window.setInterval(tickTimer, 1000);
+    }, delay);
 
     return () => {
-      window.clearInterval(timerId);
+      window.clearTimeout(timeoutId);
+      window.clearInterval(intervalId);
     };
-  }, [state.isCompleted]);
+  }, [
+    state.isCompleted,
+    state.isPaused,
+    state.elapsedMilliseconds,
+    state.timerUpdatedAt,
+  ]);
+
+  useEffect(() => {
+    function handleVisibilityChange() {
+      if (document.hidden) {
+        dispatch({ type: "gamePaused", now: performance.now() });
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
+
+  function handlePause() {
+    dispatch({ type: "gamePaused", now: performance.now() });
+  }
+
+  function handleResume() {
+    if (!document.hidden) {
+      dispatch({ type: "gameResumed", now: performance.now() });
+    }
+  }
 
   function handleGenerateBoard(difficulty: TDifficulty) {
     dispatch({
@@ -50,6 +103,7 @@ export function useSudokuGame() {
   }
 
   function handleNumber(value: TSudokuValue) {
+    dispatch({ type: "tickTimer", now: performance.now() });
     dispatch({ type: "numberEntered", value });
   }
 
@@ -57,7 +111,8 @@ export function useSudokuGame() {
     board: state.board,
     selectedCell: state.selectedCell,
     notesMode: state.notesMode,
-    elapsedSeconds: state.elapsedSeconds,
+    elapsedSeconds: Math.floor(state.elapsedMilliseconds / 1000),
+    isPaused: state.isPaused,
     isCompleted: state.isCompleted,
     currentDifficulty: state.currentDifficulty,
     completedValues: getCompletedSudokuValues(state.board),
@@ -67,5 +122,7 @@ export function useSudokuGame() {
     handleNotesToggle,
     handleNumber,
     handleRestartBoard,
+    handlePause,
+    handleResume,
   };
 }

@@ -84,7 +84,7 @@ Professional V1 does not include:
 | --- | --- | --- |
 | Public pages and routing | Partial | Home, rules, history, game, about, and imprint routes exist. Dedicated Daily, account settings, and not-found experiences are missing. |
 | Core Sudoku generation | Partial | Unique-solution generation exists, but difficulty is based primarily on removed cells rather than a deterministic logical rating solver. |
-| Core game input | Partial | Cell selection, number entry, locked correct values, completed-number controls, notes, automatic peer-note cleanup, immediate errors, restart, timer, and completion exist. Delete controls, mistake counting, and complete keyboard input remain missing. |
+| Core game input | Partial | Cell selection, number entry, locked correct values, completed-number controls, notes, automatic peer-note cleanup, immediate errors, restart, active-time measurement, manual pause and continue, automatic pause when the browser tab is hidden, and completion exist. Delete controls, mistake counting, and complete keyboard input remain missing. |
 | Highlighting | Partial | Selected, peer, and matching-value highlighting exist. The visual distinction between original givens and player-solved values still needs refinement and complete accessibility verification. |
 | Hint mode | Planned | No mode selection or hint system exists. |
 | Persistence and synchronization | Planned | Active games and statistics are not persisted. No backend exists. |
