@@ -9,9 +9,12 @@ function isTheme(value: string | null): value is TTheme {
 
 export function useTheme() {
   const [theme, setTheme] = useState<TTheme>(() => {
-    const storedTheme = localStorage.getItem(THEME_STORAGE_KEY);
-
-    return isTheme(storedTheme) ? storedTheme : "dark";
+    try {
+      const storedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+      return isTheme(storedTheme) ? storedTheme : "dark";
+    } catch {
+      return "dark";
+    }
   });
 
   function toggleTheme() {
@@ -20,7 +23,12 @@ export function useTheme() {
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem(THEME_STORAGE_KEY, theme);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Theme changes remain available for this session when storage is blocked.
+      return;
+    }
   }, [theme]);
 
   return { theme, toggleTheme };

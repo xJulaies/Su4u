@@ -56,3 +56,27 @@ test("warns about failed saves while keeping the game playable", async ({ page }
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.locator("button[data-row][data-col]")).toHaveCount(81);
 });
+
+test("keeps the game and theme control usable when all local storage is blocked", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(`
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      get() { throw new DOMException("Blocked", "SecurityError"); },
+    });
+  `);
+  await page.goto("game");
+  await expect(page.locator("button[data-row][data-col]")).toHaveCount(81);
+  await expect(page.getByRole("status").filter({
+    hasText: "Your progress could not be saved in this browser.",
+  })).toBeVisible();
+  await page.getByRole("button", { name: "change Theme" }).press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.locator("button[data-row][data-col]")).toHaveCount(81);
+  expect(errors).toEqual([]);
+});
