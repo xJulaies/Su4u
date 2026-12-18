@@ -1,5 +1,75 @@
 import { expect, test } from "@playwright/test";
 
+test("pauses and resumes the same game without counting paused time", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("game");
+  const cells = page.locator("button[data-row][data-col]");
+  await expect(cells).toHaveCount(81);
+  const firstEditable = await cells.evaluateAll((elements) =>
+    elements.findIndex((element) => element.textContent?.trim() === ""),
+  );
+  expect(firstEditable).toBeGreaterThanOrEqual(0);
+  const editableCell = cells.nth(firstEditable);
+  await editableCell.click();
+  await page.getByRole("button", { name: "Notes off" }).click();
+  const noteButton = page
+    .locator("button:not([data-row]):enabled")
+    .filter({ hasText: /^[1-9]$/ })
+    .first();
+  const note = (await noteButton.innerText()).trim();
+  await noteButton.click();
+  await expect(editableCell).toContainText(note);
+
+  const timer = page.getByText(/^Time: \d/);
+  await page.clock.runFor(1_000);
+  await page.getByRole("button", { name: "Pause", exact: true }).press("Enter");
+  const continueButton = page.getByRole("button", { name: "Continue", exact: true });
+  await expect(continueButton).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "Game paused" })).toBeVisible();
+  await expect(cells).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Notes on" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: note, exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "New Game" })).toBeDisabled();
+
+  const pausedTime = await timer.innerText();
+  await page.clock.runFor(2_000);
+  await expect(timer).toHaveText(pausedTime);
+  await continueButton.press("Enter");
+  await expect(cells).toHaveCount(81);
+  await expect(editableCell).toContainText(note);
+  await expect(editableCell).toHaveAttribute("aria-pressed", "true");
+  await page.clock.runFor(2_000);
+  await expect(timer).not.toHaveText(pausedTime);
+
+  const root = page.locator("html");
+  await root.evaluate((element) => {
+    const ownerDocument = element.ownerDocument;
+    Object.defineProperty(ownerDocument, "hidden", { configurable: true, value: true });
+    ownerDocument.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(continueButton).toBeVisible();
+  await expect(cells).toHaveCount(0);
+  await root.evaluate((element) => {
+    const ownerDocument = element.ownerDocument;
+    Object.defineProperty(ownerDocument, "hidden", { configurable: true, value: false });
+    ownerDocument.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(continueButton).toBeVisible();
+
+  const initialTheme = await root.getAttribute("data-theme");
+  await page.getByRole("button", { name: "change Theme" }).press("Enter");
+  await expect(root).toHaveAttribute(
+    "data-theme",
+    initialTheme === "light" ? "dark" : "light",
+  );
+  await expect(continueButton).toBeVisible();
+  await continueButton.press("Enter");
+  await expect(cells).toHaveCount(81);
+  await expect(editableCell).toContainText(note);
+});
+
 test("keeps guest Sudoku playable when external services are unavailable", async ({
   page,
   baseURL,

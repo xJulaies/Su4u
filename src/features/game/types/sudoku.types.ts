@@ -41,6 +41,7 @@ export type TSudokuBoardProps = {
 };
 
 export type TSudokuNewGameBtnProps = {
+  isDisabled: boolean;
   onClick: () => void;
 };
 
@@ -73,6 +74,15 @@ export type TSudokuTimerProps = {
 
 export type TSudokuStatsProps = {
   elapsedSeconds: number;
+  isPaused: boolean;
+  isCompleted: boolean;
+  onPauseToggle: () => void;
+};
+
+export type TSudokuPauseBtnProps = {
+  isPaused: boolean;
+  isDisabled: boolean;
+  onClick: () => void;
 };
 
 export type TSudokuWinDialogProps = {

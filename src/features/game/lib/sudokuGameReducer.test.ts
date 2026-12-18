@@ -12,7 +12,9 @@ function createState(): TSudokuGameState {
     board: createTestBoard([{ row: 0, col: 0 }]),
     selectedCell: null,
     notesMode: false,
-    elapsedSeconds: 0,
+    elapsedMilliseconds: 0,
+    timerUpdatedAt: null,
+    isPaused: false,
     isCompleted: false,
     currentDifficulty: "medium",
   };
@@ -24,7 +26,9 @@ describe("sudokuGameReducer", () => {
       ...createState(),
       selectedCell: { row: 0, col: 0 },
       notesMode: true,
-      elapsedSeconds: 30,
+      elapsedMilliseconds: 30_000,
+      timerUpdatedAt: null,
+      isPaused: true,
     };
     const board = createTestBoard([{ row: 1, col: 1 }]);
 
@@ -38,7 +42,9 @@ describe("sudokuGameReducer", () => {
       board,
       selectedCell: null,
       notesMode: false,
-      elapsedSeconds: 0,
+      elapsedMilliseconds: 0,
+      timerUpdatedAt: null,
+      isPaused: false,
       isCompleted: false,
       currentDifficulty: "hard",
     });
@@ -48,10 +54,17 @@ describe("sudokuGameReducer", () => {
     const notesState = sudokuGameReducer(createState(), {
       type: "toggleNotesMode",
     });
-    const timerState = sudokuGameReducer(notesState, { type: "tickTimer" });
+    const startedState = sudokuGameReducer(notesState, {
+      type: "tickTimer",
+      now: 100,
+    });
+    const timerState = sudokuGameReducer(startedState, {
+      type: "tickTimer",
+      now: 1_100,
+    });
 
     expect(notesState.notesMode).toBe(true);
-    expect(timerState.elapsedSeconds).toBe(1);
+    expect(timerState.elapsedMilliseconds).toBe(1_000);
   });
 
   it("restarts the same puzzle and clears player progress", () => {
@@ -70,7 +83,8 @@ describe("sudokuGameReducer", () => {
       board,
       selectedCell: { row: 0, col: 0 },
       notesMode: true,
-      elapsedSeconds: 42,
+      elapsedMilliseconds: 42_000,
+      isPaused: true,
     };
 
     const restartedState = sudokuGameReducer(state, {
@@ -86,7 +100,9 @@ describe("sudokuGameReducer", () => {
     expect(restartedState.board[0][2]).toBe(board[0][2]);
     expect(restartedState.selectedCell).toBeNull();
     expect(restartedState.notesMode).toBe(false);
-    expect(restartedState.elapsedSeconds).toBe(0);
+    expect(restartedState.elapsedMilliseconds).toBe(0);
+    expect(restartedState.timerUpdatedAt).toBeNull();
+    expect(restartedState.isPaused).toBe(false);
     expect(restartedState.currentDifficulty).toBe("medium");
   });
 
@@ -257,5 +273,38 @@ describe("sudokuGameReducer", () => {
 
   it("recognizes an incomplete board", () => {
     expect(isSudokuSolved(createState().board)).toBe(false);
+  });
+
+  it("preserves state while paused and does not accrue paused time", () => {
+    const state = {
+      ...createState(),
+      elapsedMilliseconds: 1_000,
+      timerUpdatedAt: 1_000,
+    };
+    const paused = sudokuGameReducer(state, { type: "gamePaused", now: 1_250 });
+
+    expect(paused).toEqual({
+      ...state,
+      elapsedMilliseconds: 1_250,
+      timerUpdatedAt: null,
+      isPaused: true,
+    });
+    expect(sudokuGameReducer(paused, { type: "gamePaused", now: 2_000 })).toBe(paused);
+    expect(sudokuGameReducer(paused, { type: "tickTimer", now: 2_000 })).toBe(paused);
+
+    const resumed = sudokuGameReducer(paused, { type: "gameResumed", now: 5_000 });
+    expect(resumed.isPaused).toBe(false);
+    expect(resumed.elapsedMilliseconds).toBe(1_250);
+    expect(sudokuGameReducer(resumed, { type: "gameResumed", now: 5_100 })).toBe(resumed);
+    expect(
+      sudokuGameReducer(resumed, { type: "tickTimer", now: 5_750 }).elapsedMilliseconds,
+    ).toBe(2_000);
+  });
+
+  it("does not pause, resume, or advance a completed game", () => {
+    const completed = { ...createState(), isCompleted: true };
+    expect(sudokuGameReducer(completed, { type: "gamePaused", now: 1 })).toBe(completed);
+    expect(sudokuGameReducer(completed, { type: "gameResumed", now: 1 })).toBe(completed);
+    expect(sudokuGameReducer(completed, { type: "tickTimer", now: 1 })).toBe(completed);
   });
 });

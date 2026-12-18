@@ -27,7 +27,7 @@ Su4u is under active development. The current codebase is a partial implementati
 - Number input with locked correct entries and completed-number controls
 - Notes mode with automatic peer-note cleanup after correct entries
 - Immediate incorrect-answer feedback
-- Game timer and completion detection
+- Active game timer, manual pause and continue, automatic pause when the browser tab is hidden, and completion detection
 - Responsive mobile game controls with a full-width Sudoku board
 - New Game dialog with difficulty selection, same-puzzle restart, and progress confirmation
 - Completion dialog with a same-difficulty next-game action
