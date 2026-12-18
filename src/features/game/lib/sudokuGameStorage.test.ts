@@ -24,7 +24,7 @@ describe("saveSudokuGame", () => {
     const state = createState();
     const setItem = vi.fn();
 
-    expect(saveSudokuGame(state, { setItem }, 1_000)).toEqual({ status: "saved" });
+    expect(saveSudokuGame(state, { setItem }, 1_000)).toMatchObject({ status: "saved" });
     expect(setItem).toHaveBeenCalledOnce();
     expect(setItem).toHaveBeenCalledWith(
       "su4u.active-game",
@@ -68,6 +68,7 @@ describe("loadSudokuGame", () => {
     const result = loadSudokuGame({ getItem: () => readSnapshot() });
     expect(result).toEqual({
       status: "loaded",
+      snapshot: readSnapshot(),
       state: { ...createState(), isPaused: true, timerUpdatedAt: null },
     });
   });
@@ -127,7 +128,7 @@ describe("loadSudokuGame", () => {
     const state = { ...createState(), board: createTestBoard(), isCompleted: true };
     const setItem = vi.fn();
     saveSudokuGame(state, { setItem });
-    expect(loadSudokuGame({ getItem: () => setItem.mock.calls[0][1] })).toEqual({
+    expect(loadSudokuGame({ getItem: () => setItem.mock.calls[0][1] })).toMatchObject({
       status: "loaded",
       state: { ...state, isPaused: false, timerUpdatedAt: null },
     });

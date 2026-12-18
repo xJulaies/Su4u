@@ -10,9 +10,11 @@ export type TSavedSudokuGame = {
   game: Omit<TSudokuGameState, "timerUpdatedAt">;
 };
 
-type TSaveResult = { status: "saved" } | { status: "failed" };
+type TSaveResult =
+  | { status: "saved"; snapshot: string }
+  | { status: "failed" | "conflict" };
 type TLoadResult =
-  | { status: "loaded"; state: TSudokuGameState }
+  | { status: "loaded"; state: TSudokuGameState; snapshot: string }
   | { status: "empty" | "invalid" | "failed" };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -102,6 +104,7 @@ export function loadSudokuGame(storage?: Pick<Storage, "getItem">): TLoadResult 
   if (!isSnapshot(snapshot)) return { status: "invalid" };
   return {
     status: "loaded",
+    snapshot: text,
     state: {
       ...snapshot.game,
       isPaused: !snapshot.game.isCompleted,
@@ -112,8 +115,9 @@ export function loadSudokuGame(storage?: Pick<Storage, "getItem">): TLoadResult 
 
 export function saveSudokuGame(
   state: TSudokuGameState,
-  storage?: Pick<Storage, "setItem">,
+  storage?: Pick<Storage, "setItem"> & Partial<Pick<Storage, "getItem">>,
   savedAt = Date.now(),
+  expectedSnapshot?: string | null,
 ): TSaveResult {
   const snapshot: TSavedSudokuGame = {
     version: 1,
@@ -130,8 +134,16 @@ export function saveSudokuGame(
   };
 
   try {
-    (storage ?? window.localStorage).setItem(GAME_STORAGE_KEY, JSON.stringify(snapshot));
-    return { status: "saved" };
+    const target = storage ?? window.localStorage;
+    if (expectedSnapshot !== undefined) {
+      if (!target.getItem) return { status: "failed" };
+      if (target.getItem(GAME_STORAGE_KEY) !== expectedSnapshot) {
+        return { status: "conflict" };
+      }
+    }
+    const serialized = JSON.stringify(snapshot);
+    target.setItem(GAME_STORAGE_KEY, serialized);
+    return { status: "saved", snapshot: serialized };
   } catch {
     return { status: "failed" };
   }

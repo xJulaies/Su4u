@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useReducer, useRef } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { generateSudokuBoard } from "../lib/sudokuGenerator";
 import {
   createInitialSudokuGameState,
@@ -12,28 +12,38 @@ import {
 import { loadSudokuGame, saveSudokuGame } from "../lib/sudokuGameStorage";
 import type { TSudokuGameState } from "../lib/sudokuGameReducer";
 
-function restoreGame(): TSudokuGameState {
-  const saved = loadSudokuGame();
+function restoreGame(saved: ReturnType<typeof loadSudokuGame>): TSudokuGameState {
   return saved.status === "loaded"
     ? saved.state
     : createInitialSudokuGameState("medium");
 }
 
 export function useSudokuGame() {
+  const [savedGame] = useState(loadSudokuGame);
   const [hasSaveError, reportSaveError] = useReducer(
     (_previous: boolean, failed: boolean) => failed,
     false,
   );
   const [state, dispatch] = useReducer(
     sudokuGameReducer,
-    undefined,
+    savedGame,
     restoreGame,
   );
   const latestState = useRef(state);
+  const expectedSnapshot = useRef(
+    savedGame.status === "loaded" ? savedGame.snapshot : null,
+  );
+  const [hasSaveConflict, reportSaveConflict] = useReducer(
+    (_previous: boolean, conflicted: boolean) => conflicted,
+    false,
+  );
 
   useLayoutEffect(() => {
     latestState.current = state;
-    reportSaveError(saveSudokuGame(state).status === "failed");
+    const result = saveSudokuGame(state, undefined, Date.now(), expectedSnapshot.current);
+    if (result.status === "saved") expectedSnapshot.current = result.snapshot;
+    reportSaveError(result.status === "failed");
+    reportSaveConflict(result.status === "conflict");
   }, [state]);
 
   useEffect(() => {
@@ -42,7 +52,10 @@ export function useSudokuGame() {
         type: "gamePaused",
         now: performance.now(),
       });
-      saveSudokuGame(paused);
+      const result = saveSudokuGame(
+        paused, undefined, Date.now(), expectedSnapshot.current,
+      );
+      if (result.status === "saved") expectedSnapshot.current = result.snapshot;
     }
 
     window.addEventListener("pagehide", savePausedGame);
@@ -150,6 +163,7 @@ export function useSudokuGame() {
     isPaused: state.isPaused,
     isCompleted: state.isCompleted,
     hasSaveError,
+    hasSaveConflict,
     currentDifficulty: state.currentDifficulty,
     completedValues: getCompletedSudokuValues(state.board),
     hasProgress: hasSudokuProgress(state.board),

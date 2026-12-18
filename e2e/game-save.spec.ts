@@ -1,5 +1,30 @@
 import { expect, test } from "@playwright/test";
 
+test("closing an older tab preserves progress saved by another tab", async ({ page, context }) => {
+  await page.goto("game");
+  await expect(page.locator("button[data-row][data-col]")).toHaveCount(81);
+  const second = await context.newPage();
+  await second.goto("game");
+  await second.getByRole("button", { name: "Continue", exact: true }).click();
+  const cells = second.locator("button[data-row][data-col]");
+  const index = await cells.evaluateAll((elements) =>
+    elements.findIndex((element) => element.textContent?.trim() === ""),
+  );
+  expect(index).toBeGreaterThanOrEqual(0);
+  await cells.nth(index).click();
+  await second.getByRole("button", { name: "Notes off" }).click();
+  const number = second.locator("button:not([data-row]):enabled")
+    .filter({ hasText: /^[1-9]$/ }).first();
+  const note = (await number.innerText()).trim();
+  await number.click();
+  await expect(cells.nth(index)).toContainText(note);
+  const board = await cells.allTextContents();
+  await page.close();
+  await second.reload();
+  await second.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(cells).toHaveText(board);
+});
+
 test("restores saved progress paused after a refresh", async ({ page }) => {
   await page.clock.install();
   await page.goto("game");

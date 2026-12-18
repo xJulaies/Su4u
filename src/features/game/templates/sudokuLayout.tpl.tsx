@@ -24,6 +24,7 @@ export function SudokuLayout() {
     isPaused,
     isCompleted,
     hasSaveError,
+    hasSaveConflict,
     completedValues,
     hasProgress,
     currentDifficulty,
@@ -70,6 +71,12 @@ export function SudokuLayout() {
             />
           )}
           <section className={styles.playArea}>
+            {hasSaveConflict && (
+              <p role="status" className="text-center text-text">
+                Another tab changed your saved game. Saving here is paused to protect
+                that progress. Continue in the other tab or reload this page to load it.
+              </p>
+            )}
             {hasSaveError && (
               <p role="status" className="text-center text-text">
                 Your progress could not be saved in this browser.

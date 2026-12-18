@@ -65,6 +65,24 @@ describe("useSudokuGame", () => {
     expect(result.current.hasSaveError).toBe(false);
   });
 
+  it("prevents a stale game instance from overwriting newer saved progress", () => {
+    const first = renderHook(() => useSudokuGame());
+    const second = renderHook(() => useSudokuGame());
+    act(() => {
+      second.result.current.handleResume();
+      second.result.current.handleCellClick(0, 0);
+      second.result.current.handleNotesToggle();
+      second.result.current.handleNumber(5);
+    });
+    const newerSave = localStorage.getItem("su4u.active-game");
+    act(() => { first.result.current.handlePause(); });
+    expect(first.result.current.hasSaveConflict).toBe(true);
+    expect(localStorage.getItem("su4u.active-game")).toBe(newerSave);
+    first.unmount();
+    expect(localStorage.getItem("su4u.active-game")).toBe(newerSave);
+    second.unmount();
+  });
+
   it("saves partial active time on page exit and restores it paused", () => {
     const first = renderHook(() => useSudokuGame());
     act(() => {
