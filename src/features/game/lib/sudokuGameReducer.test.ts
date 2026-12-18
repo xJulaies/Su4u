@@ -147,7 +147,7 @@ describe("sudokuGameReducer", () => {
     expect(withoutNote.board[0][0].notes).toEqual([]);
   });
 
-  it("marks incorrect values and clears a repeated incorrect value", () => {
+  it("keeps a repeated incorrect value and allows replacing it", () => {
     const board = createTestBoard([
       { row: 0, col: 0 },
       { row: 0, col: 1 },
@@ -161,7 +161,7 @@ describe("sudokuGameReducer", () => {
       type: "numberEntered",
       value: 3,
     });
-    const clearedState = sudokuGameReducer(errorState, {
+    const repeatedState = sudokuGameReducer(errorState, {
       type: "numberEntered",
       value: 3,
     });
@@ -170,8 +170,17 @@ describe("sudokuGameReducer", () => {
       value: 3,
       isError: true,
     });
-    expect(clearedState.board[0][0]).toMatchObject({
-      value: null,
+    expect(repeatedState).toBe(errorState);
+    expect(repeatedState.board[0][0]).toMatchObject({
+      value: 3,
+      isError: true,
+    });
+    const replacedState = sudokuGameReducer(repeatedState, {
+      type: "numberEntered",
+      value: 5,
+    });
+    expect(replacedState.board[0][0]).toMatchObject({
+      value: 5,
       isError: false,
     });
   });
