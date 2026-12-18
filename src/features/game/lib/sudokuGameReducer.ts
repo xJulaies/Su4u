@@ -149,6 +149,9 @@ export function sudokuGameReducer(
 
       const { row, col } = state.selectedCell;
       const selectedBoardCell = state.board[row][col];
+      if (selectedBoardCell.isError && selectedBoardCell.value === action.value) {
+        return state;
+      }
       const isSelectedCellImmutable =
         selectedBoardCell.isGiven || isSolvedCell(selectedBoardCell);
 
@@ -194,14 +197,6 @@ export function sudokuGameReducer(
             }
 
             return cell;
-          }
-
-          if (cell.isError && cell.value === action.value) {
-            return {
-              ...cell,
-              value: null,
-              isError: false,
-            };
           }
 
           return {
