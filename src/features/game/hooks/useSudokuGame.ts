@@ -20,9 +20,10 @@ function restoreGame(saved: ReturnType<typeof loadSudokuGame>): TSudokuGameState
 
 export function useSudokuGame() {
   const [savedGame] = useState(loadSudokuGame);
+  const hasLoadError = savedGame.status === "failed" || savedGame.status === "invalid";
   const [hasSaveError, reportSaveError] = useReducer(
     (_previous: boolean, failed: boolean) => failed,
-    false,
+    savedGame.status === "failed",
   );
   const [state, dispatch] = useReducer(
     sudokuGameReducer,
@@ -39,6 +40,7 @@ export function useSudokuGame() {
   );
 
   const persistGame = useCallback((game: TSudokuGameState, notify: boolean) => {
+    if (hasLoadError) return;
     function reportFailure() {
       if (notify) reportSaveError(true);
     }
@@ -61,7 +63,7 @@ export function useSudokuGame() {
     } catch {
       reportFailure();
     }
-  }, []);
+  }, [hasLoadError]);
 
   useLayoutEffect(() => {
     latestState.current = state;
@@ -182,6 +184,7 @@ export function useSudokuGame() {
     isPaused: state.isPaused,
     isCompleted: state.isCompleted,
     hasSaveError,
+    hasLoadError,
     hasSaveConflict,
     currentDifficulty: state.currentDifficulty,
     completedValues: getCompletedSudokuValues(state.board),

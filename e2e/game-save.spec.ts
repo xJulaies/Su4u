@@ -96,7 +96,7 @@ test("keeps the game and theme control usable when all local storage is blocked"
   await page.goto("game");
   await expect(page.locator("button[data-row][data-col]")).toHaveCount(81);
   await expect(page.getByRole("status").filter({
-    hasText: "Your progress could not be saved in this browser.",
+    hasText: "Your saved game could not be loaded.",
   })).toBeVisible();
   await page.getByRole("button", { name: "change Theme" }).press("Enter");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -104,4 +104,43 @@ test("keeps the game and theme control usable when all local storage is blocked"
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.locator("button[data-row][data-col]")).toHaveCount(81);
   expect(errors).toEqual([]);
+});
+
+test("reloads the preserved game after a temporary read failure", async ({ page }) => {
+  await page.goto("game");
+  const cells = page.locator("button[data-row][data-col]");
+  await expect(cells).toHaveCount(81);
+  const index = await cells.evaluateAll((elements) =>
+    elements.findIndex((element) => element.textContent?.trim() === ""),
+  );
+  expect(index).toBeGreaterThanOrEqual(0);
+  await cells.nth(index).click();
+  await page.getByRole("button", { name: "Notes off" }).click();
+  const number = page.locator("button:not([data-row]):enabled")
+    .filter({ hasText: /^[1-9]$/ }).first();
+  const note = (await number.innerText()).trim();
+  await number.click();
+  await expect(cells.nth(index)).toContainText(note);
+  const board = await cells.allTextContents();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+
+  await page.addInitScript(`
+    if (!sessionStorage.getItem("test-read-failure-seen")) {
+      sessionStorage.setItem("test-read-failure-seen", "true");
+      const originalGetItem = Storage.prototype.getItem;
+      Storage.prototype.getItem = function(key) {
+        if (key === "su4u.active-game") {
+          throw new DOMException("Temporarily blocked", "SecurityError");
+        }
+        return originalGetItem.call(this, key);
+      };
+    }
+  `);
+  await page.reload();
+  await expect(page.getByRole("status").filter({
+    hasText: "Your saved game could not be loaded.",
+  })).toBeVisible();
+  await page.getByRole("button", { name: "Reload saved game" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(cells).toHaveText(board);
 });

@@ -155,6 +155,49 @@ describe("useSudokuGame", () => {
     expect(result.current.isPaused).toBe(false);
   });
 
+  it.each(["{broken", '{"version":2,"game":{"progress":"keep"}}'])(
+    "preserves unreadable saves through gameplay and page exit: %s",
+    (snapshot) => {
+      localStorage.setItem("su4u.active-game", snapshot);
+      const { result, unmount } = renderHook(() => useSudokuGame());
+      expect(result.current.hasLoadError).toBe(true);
+      act(() => {
+        result.current.handlePause();
+        window.dispatchEvent(new Event("pagehide"));
+      });
+      unmount();
+      expect(localStorage.getItem("su4u.active-game")).toBe(snapshot);
+    },
+  );
+
+  it("preserves a saved game after a transient read failure until reloaded", () => {
+    const first = renderHook(() => useSudokuGame());
+    act(() => {
+      first.result.current.handleCellClick(0, 0);
+      first.result.current.handleNotesToggle();
+      first.result.current.handleNumber(5);
+    });
+    first.unmount();
+    const snapshot = localStorage.getItem("su4u.active-game");
+    const read = vi.spyOn(Storage.prototype, "getItem").mockImplementationOnce(() => {
+      throw new DOMException("Temporarily blocked", "SecurityError");
+    });
+    const second = renderHook(() => useSudokuGame());
+    read.mockRestore();
+    expect(second.result.current.hasLoadError).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+      second.result.current.handlePause();
+    });
+    second.unmount();
+    expect(localStorage.getItem("su4u.active-game")).toBe(snapshot);
+
+    const third = renderHook(() => useSudokuGame());
+    expect(third.result.current.hasLoadError).toBe(false);
+    expect(third.result.current.isPaused).toBe(true);
+    expect(third.result.current.board[0][0].notes).toEqual([5]);
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
