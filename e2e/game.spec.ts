@@ -1,5 +1,21 @@
 import { expect, test } from "@playwright/test";
 
+test("respects reduced motion on the pause and continue control", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("game");
+
+  const pause = page.getByRole("button", { name: "Pause", exact: true });
+  await expect(pause).toHaveCSS("transition-duration", "0s");
+  await pause.hover();
+  await expect(pause).toHaveCSS("transform", "none");
+  await pause.click();
+
+  const continueButton = page.getByRole("button", { name: "Continue", exact: true });
+  await expect(continueButton).toHaveCSS("transition-duration", "0s");
+  await continueButton.hover();
+  await expect(continueButton).toHaveCSS("transform", "none");
+});
+
 test("pauses and resumes the same game without counting paused time", async ({
   page,
 }) => {

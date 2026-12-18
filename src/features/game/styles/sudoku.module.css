@@ -526,3 +526,13 @@
     gap: 1.5rem;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .pauseButton {
+    transition: none;
+  }
+
+  .pauseButton:hover {
+    transform: none;
+  }
+}
