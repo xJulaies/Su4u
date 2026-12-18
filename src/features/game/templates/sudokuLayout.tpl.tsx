@@ -23,6 +23,7 @@ export function SudokuLayout() {
     elapsedSeconds,
     isPaused,
     isCompleted,
+    hasSaveError,
     completedValues,
     hasProgress,
     currentDifficulty,
@@ -69,6 +70,12 @@ export function SudokuLayout() {
             />
           )}
           <section className={styles.playArea}>
+            {hasSaveError && (
+              <p role="status" className="text-center text-text">
+                Your progress could not be saved in this browser.
+                Keep this game open to avoid losing progress.
+              </p>
+            )}
             <SudokuStats
               elapsedSeconds={elapsedSeconds}
               isPaused={isPaused}

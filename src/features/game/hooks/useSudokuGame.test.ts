@@ -51,6 +51,18 @@ describe("useSudokuGame", () => {
     const { result } = renderHook(() => useSudokuGame());
     act(() => { result.current.handlePause(); });
     expect(result.current.isPaused).toBe(true);
+    expect(result.current.hasSaveError).toBe(true);
+  });
+
+  it("clears the save warning when storage becomes writable again", () => {
+    const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Full", "QuotaExceededError");
+    });
+    const { result } = renderHook(() => useSudokuGame());
+    expect(result.current.hasSaveError).toBe(true);
+    write.mockRestore();
+    act(() => { result.current.handlePause(); });
+    expect(result.current.hasSaveError).toBe(false);
   });
 
   it("saves partial active time on page exit and restores it paused", () => {
