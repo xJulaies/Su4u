@@ -16,6 +16,14 @@ import { loadSudokuGame } from "../lib/sudokuGameStorage";
 describe("useSudokuGame", () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.stubGlobal("navigator", {
+      locks: {
+        request: (_name: string, callback: () => void) => {
+          callback();
+          return Promise.resolve();
+        },
+      },
+    });
     vi.useFakeTimers();
     generateSudokuBoardMock.mockImplementation(() =>
       createTestBoard([{ row: 0, col: 0 }]),
@@ -83,6 +91,49 @@ describe("useSudokuGame", () => {
     second.unmount();
   });
 
+  it("checks the saved revision only after the queued write acquires its lock", () => {
+    const queued: (() => void)[] = [];
+    vi.stubGlobal("navigator", {
+      locks: {
+        request: (_name: string, callback: () => void) => {
+          queued.push(callback);
+          return Promise.resolve();
+        },
+      },
+    });
+    const first = renderHook(() => useSudokuGame());
+    const second = renderHook(() => useSudokuGame());
+    expect(localStorage.getItem("su4u.active-game")).toBeNull();
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    act(() => {
+      for (const callback of queued.splice(0)) callback();
+    });
+    expect(first.result.current.hasSaveConflict).toBe(false);
+    expect(second.result.current.hasSaveConflict).toBe(true);
+    const saved = loadSudokuGame();
+    expect(saved.status).toBe("loaded");
+    expect(write.mock.calls.length).toBeGreaterThan(0);
+    first.unmount();
+    second.unmount();
+  });
+
+  it("shows a save error instead of writing without cross-tab locks", () => {
+    vi.stubGlobal("navigator", {});
+    const { result } = renderHook(() => useSudokuGame());
+    expect(result.current.hasSaveError).toBe(true);
+    expect(localStorage.getItem("su4u.active-game")).toBeNull();
+  });
+
+  it("handles rejected lock requests without interrupting gameplay", async () => {
+    vi.stubGlobal("navigator", {
+      locks: { request: () => Promise.reject(new Error("Lock unavailable")) },
+    });
+    const { result } = renderHook(() => useSudokuGame());
+    await act(async () => { await Promise.resolve(); });
+    expect(result.current.hasSaveError).toBe(true);
+    expect(result.current.board).toHaveLength(9);
+  });
+
   it("saves partial active time on page exit and restores it paused", () => {
     const first = renderHook(() => useSudokuGame());
     act(() => {
@@ -105,6 +156,7 @@ describe("useSudokuGame", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 

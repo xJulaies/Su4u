@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { generateSudokuBoard } from "../lib/sudokuGenerator";
 import {
   createInitialSudokuGameState,
@@ -38,13 +38,35 @@ export function useSudokuGame() {
     false,
   );
 
+  const persistGame = useCallback((game: TSudokuGameState, notify: boolean) => {
+    function reportFailure() {
+      if (notify) reportSaveError(true);
+    }
+
+    try {
+      if (!navigator.locks) {
+        reportFailure();
+        return;
+      }
+      void navigator.locks.request("su4u.active-game", () => {
+        const result = saveSudokuGame(
+          game, undefined, Date.now(), expectedSnapshot.current,
+        );
+        if (result.status === "saved") expectedSnapshot.current = result.snapshot;
+        if (notify) {
+          reportSaveError(result.status === "failed");
+          reportSaveConflict(result.status === "conflict");
+        }
+      }).catch(reportFailure);
+    } catch {
+      reportFailure();
+    }
+  }, []);
+
   useLayoutEffect(() => {
     latestState.current = state;
-    const result = saveSudokuGame(state, undefined, Date.now(), expectedSnapshot.current);
-    if (result.status === "saved") expectedSnapshot.current = result.snapshot;
-    reportSaveError(result.status === "failed");
-    reportSaveConflict(result.status === "conflict");
-  }, [state]);
+    persistGame(state, true);
+  }, [state, persistGame]);
 
   useEffect(() => {
     function savePausedGame() {
@@ -52,10 +74,7 @@ export function useSudokuGame() {
         type: "gamePaused",
         now: performance.now(),
       });
-      const result = saveSudokuGame(
-        paused, undefined, Date.now(), expectedSnapshot.current,
-      );
-      if (result.status === "saved") expectedSnapshot.current = result.snapshot;
+      persistGame(paused, false);
     }
 
     window.addEventListener("pagehide", savePausedGame);
@@ -63,7 +82,7 @@ export function useSudokuGame() {
       window.removeEventListener("pagehide", savePausedGame);
       savePausedGame();
     };
-  }, []);
+  }, [persistGame]);
 
   useEffect(() => {
     if (state.isCompleted || state.isPaused) return;

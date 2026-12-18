@@ -29,6 +29,7 @@ Su4u is under active development. The current codebase is a partial implementati
 - Immediate incorrect-answer feedback
 - Active game timer, manual pause and continue, automatic pause when the browser tab is hidden, and completion detection
 - Automatic local saving of the current puzzle, entries, notes, selection, and active time. Returning to the game restores it paused until Continue is pressed. A visible warning appears when game saves fail.
+- Game saves use browser Web Locks to serialize writes across tabs. A tab with an outdated save stops writing and shows a conflict message. Browsers without Web Locks show the save-failure warning and keep gameplay available.
 - Responsive mobile game controls with a full-width Sudoku board
 - New Game dialog with difficulty selection, same-puzzle restart, and progress confirmation
 - Completion dialog with a same-difficulty next-game action
