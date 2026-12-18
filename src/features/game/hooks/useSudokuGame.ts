@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef } from "react";
 import { generateSudokuBoard } from "../lib/sudokuGenerator";
 import {
   createInitialSudokuGameState,
@@ -9,13 +9,44 @@ import {
   getCompletedSudokuValues,
   hasSudokuProgress,
 } from "../lib/sudokuBoardState";
+import { loadSudokuGame, saveSudokuGame } from "../lib/sudokuGameStorage";
+import type { TSudokuGameState } from "../lib/sudokuGameReducer";
+
+function restoreGame(): TSudokuGameState {
+  const saved = loadSudokuGame();
+  return saved.status === "loaded"
+    ? saved.state
+    : createInitialSudokuGameState("medium");
+}
 
 export function useSudokuGame() {
   const [state, dispatch] = useReducer(
     sudokuGameReducer,
-    "medium",
-    createInitialSudokuGameState,
+    undefined,
+    restoreGame,
   );
+  const latestState = useRef(state);
+
+  useLayoutEffect(() => {
+    latestState.current = state;
+    saveSudokuGame(state);
+  }, [state]);
+
+  useEffect(() => {
+    function savePausedGame() {
+      const paused = sudokuGameReducer(latestState.current, {
+        type: "gamePaused",
+        now: performance.now(),
+      });
+      saveSudokuGame(paused);
+    }
+
+    window.addEventListener("pagehide", savePausedGame);
+    return () => {
+      window.removeEventListener("pagehide", savePausedGame);
+      savePausedGame();
+    };
+  }, []);
 
   useEffect(() => {
     if (state.isCompleted || state.isPaused) return;

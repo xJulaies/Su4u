@@ -84,10 +84,10 @@ function isSnapshot(value: unknown): value is TSavedSudokuGame {
   );
 }
 
-export function loadSudokuGame(storage: Pick<Storage, "getItem">): TLoadResult {
+export function loadSudokuGame(storage?: Pick<Storage, "getItem">): TLoadResult {
   let text: string | null;
   try {
-    text = storage.getItem(GAME_STORAGE_KEY);
+    text = (storage ?? window.localStorage).getItem(GAME_STORAGE_KEY);
   } catch {
     return { status: "failed" };
   }
@@ -112,7 +112,7 @@ export function loadSudokuGame(storage: Pick<Storage, "getItem">): TLoadResult {
 
 export function saveSudokuGame(
   state: TSudokuGameState,
-  storage: Pick<Storage, "setItem">,
+  storage?: Pick<Storage, "setItem">,
   savedAt = Date.now(),
 ): TSaveResult {
   const snapshot: TSavedSudokuGame = {
@@ -130,7 +130,7 @@ export function saveSudokuGame(
   };
 
   try {
-    storage.setItem(GAME_STORAGE_KEY, JSON.stringify(snapshot));
+    (storage ?? window.localStorage).setItem(GAME_STORAGE_KEY, JSON.stringify(snapshot));
     return { status: "saved" };
   } catch {
     return { status: "failed" };
