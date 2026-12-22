@@ -132,6 +132,16 @@ The current difficulty rating is primarily based on the number of removed cells.
 
 `useSudokuGame` coordinates reducer-managed board state, selection, notes mode, timer, difficulty, number entry, board generation, restart behavior, completion state, and derived game progress.
 
+### Local game identity and results
+
+- Each newly generated game receives a UUID. Puzzle IDs encode the original givens and solution with a `free-v1` prefix; player entries and notes do not change puzzle identity. Puzzle version `1` describes this identity format, not a logical difficulty certification.
+- The pure reducer receives IDs and timestamps from the browser boundary. It tracks new incorrect entries, current-attempt time, cumulative active time across restarts, mode, and hints used. Current gameplay creates normal-mode games with zero hints; hint selection and Daily metadata remain unimplemented.
+- Restarting an unfinished game keeps its ID and original start timestamp, resets its attempt timer and mistake/hint counters, and preserves cumulative active time. Replaying a completed puzzle receives a new game ID.
+- Completion creates one terminal result per game ID. Replacing an unfinished game records it as `givenUp`; replacing a completed game preserves its existing result. Pause, navigation, cancellation, and reload never create give-up results.
+- Storage schema `2` keeps the mutable game and a separate compact result ledger in one `su4u.active-game` envelope. A single write commits both under the existing cross-tab lock and snapshot check. Results contain metadata and counters, without boards or notes. No results are silently pruned; exhausted browser storage uses the existing save-failure feedback.
+- Schema `1` saves migrate in memory, retain their board and attempt time, and upgrade on the next successful locked save. Migration IDs are deterministic. Unknown original start times, cumulative active time, historical mistake totals, and legacy completion timestamps remain `null`; migration does not reconstruct missing history. Completed legacy games produce one imported result.
+- Dashboard aggregation, account ownership, guest transfer, cloud synchronization, and a dedicated give-up control remain separate work. Future statistics must exclude unknown metrics from averages rather than treating them as zero.
+
 ## Routing
 
 TanStack Router provides file-based routing.
