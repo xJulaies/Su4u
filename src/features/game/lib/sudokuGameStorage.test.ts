@@ -36,7 +36,8 @@ describe("saveSudokuGame", () => {
     expect(setItem).toHaveBeenCalledWith(
       "su4u.active-game",
       JSON.stringify({
-        version: 2,
+        version: 3,
+        owner: "guest",
         savedAt: 1_000,
         game: {
           identity: state.identity,
@@ -292,5 +293,51 @@ describe("game record persistence", () => {
       saveSudokuGame({ ...state, results }, { setItem });
       expect(loadSudokuGame({ getItem: () => setItem.mock.calls[0][1] })).toEqual({ status: "invalid" });
     }
+  });
+});
+
+describe("guest save ownership", () => {
+  function readSnapshot(): Record<string, unknown> {
+    const state = createState();
+    const result = createSudokuGameResult({
+      ...state, identity: { ...state.identity, gameId: "previous-game" },
+    }, "givenUp", 1_000);
+    const setItem = vi.fn();
+    saveSudokuGame({ ...state, results: [result] }, { setItem }, 2_000);
+    const snapshot: unknown = JSON.parse(setItem.mock.calls[0][1]);
+    if (typeof snapshot !== "object" || snapshot === null || Array.isArray(snapshot)) {
+      throw new Error("Expected snapshot");
+    }
+    return { ...snapshot };
+  }
+
+  it("upgrades version 2 progress and history as guest data without changing game IDs or counters", () => {
+    const snapshot = readSnapshot();
+    const text = JSON.stringify({ ...snapshot, version: 2, owner: undefined });
+    const storage = { getItem: () => text, setItem: vi.fn() };
+    const legacy = loadSudokuGame(storage);
+    const current = loadSudokuGame({ getItem: () => JSON.stringify(snapshot) });
+    expect(legacy).toMatchObject({ status: "loaded" });
+    if (legacy.status !== "loaded" || current.status !== "loaded") throw new Error("Expected guest save");
+    expect(legacy.state).toEqual(current.state);
+    expect(storage.setItem).not.toHaveBeenCalled();
+    expect(saveSudokuGame(legacy.state, storage, 3_000, text).status).toBe("saved");
+    const upgraded: unknown = JSON.parse(storage.setItem.mock.calls[0][1]);
+    expect(upgraded).toMatchObject({ version: 3, owner: "guest", results: snapshot.results });
+  });
+
+  it.each([undefined, null, "account", { kind: "account", userId: "test-user" }, "unknown"])(
+    "rejects a version 3 save without explicit guest ownership: %j", (owner) => {
+      const text = JSON.stringify({ ...readSnapshot(), version: 3, owner });
+      const storage = { getItem: () => text, setItem: vi.fn() };
+      expect(loadSudokuGame(storage)).toEqual({ status: "invalid" });
+      expect(storage.setItem).not.toHaveBeenCalled();
+      expect(storage.getItem()).toBe(text);
+    },
+  );
+
+  it.each([1, 2])("does not reinterpret an explicitly account-owned version %i save as guest data", (version) => {
+    const text = JSON.stringify({ ...readSnapshot(), version, owner: "account" });
+    expect(loadSudokuGame({ getItem: () => text })).toEqual({ status: "invalid" });
   });
 });
