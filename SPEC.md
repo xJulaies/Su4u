@@ -84,14 +84,14 @@ Professional V1 does not include:
 | --- | --- | --- |
 | Public pages and routing | Partial | Home, rules, history, game, about, and imprint routes exist. Dedicated Daily, account settings, and not-found experiences are missing. |
 | Core Sudoku generation | Partial | Unique-solution generation exists, but difficulty is based primarily on removed cells rather than a deterministic logical rating solver. |
-| Core game input | Partial | Cell selection, number entry, locked correct values, completed-number controls, notes, automatic peer-note cleanup, immediate errors, restart, active-time measurement, manual pause and continue, automatic pause when the browser tab is hidden, and completion exist. Delete controls, mistake counting, and complete keyboard input remain missing. |
+| Core game input | Partial | Cell selection, number entry, locked correct values, completed-number controls, notes, automatic peer-note cleanup, immediate errors, mistake counting in the game model, restart, active-time measurement, manual pause and continue, automatic pause when the browser tab is hidden, and completion exist. Delete controls, visible mistake totals, and complete keyboard input remain missing. |
 | Highlighting | Partial | Selected, peer, and matching-value highlighting exist. The visual distinction between original givens and player-solved values still needs refinement and complete accessibility verification. |
 | Hint mode | Planned | No mode selection or hint system exists. |
-| Persistence and synchronization | Partial | The current game is saved locally and restored paused, with validation and save-failure feedback. Statistics, cloud synchronization, and the complete V1 persistence metadata remain pending. No backend exists. |
+| Persistence and synchronization | Partial | Versioned local saves retain stable game/puzzle IDs, game counters, and a deduplicated terminal-result ledger, with legacy migration, validation, cross-tab protection, and save-failure feedback. Unfinished games restore paused. Cloud synchronization and complete V1 persistence metadata remain pending. No backend exists. |
 | Daily Sudoku | Planned | No Daily puzzle or calendar exists. |
 | Authentication | Partial | Clerk sign-in, sign-up, signed-in UI, and a protected route exist. Public gameplay works without Clerk configuration or availability. Account lifecycle and guest-data transfer are missing. |
 | Dashboard | Planned | A protected placeholder exists without product functionality. |
-| Statistics | Partial | The current game displays elapsed time only. Persistent aggregate statistics are missing. |
+| Statistics | Partial | The current game displays elapsed time only. Completion and replacement-as-give-up results persist locally with mistake counts and active time. Aggregate statistics and their UI remain missing. |
 | Localization | Planned | UI content is currently hard-coded primarily in English. |
 | Theme support | Partial | Light and dark themes exist, but system-first selection and account synchronization are incomplete. |
 | Accessibility | Partial | Native controls, modal New Game semantics, and initial dialog focus handling exist. Complete keyboard gameplay and product-level accessibility verification remain missing. |
@@ -150,6 +150,8 @@ Rules:
 - A given-up game is recorded separately and is not treated as a loss.
 - A completed game cannot be continued as an active game.
 - Completed Daily puzzles may be replayed as new games.
+
+For game identity and statistics, restarting an unfinished game retains its game ID and original start timestamp. It resets the current attempt's counters but retains cumulative active play time. Replaying a completed puzzle creates a new game ID and preserves the earlier result. Each game ID has at most one terminal result; replacing an unfinished game records it as given up, including when its board has no meaningful progress. Historical values unavailable in legacy saves remain unknown rather than being reconstructed as zero.
 
 ## Puzzle model and quality
 

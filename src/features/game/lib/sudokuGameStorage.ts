@@ -1,14 +1,20 @@
 import type { TSudokuGameState } from "./sudokuGameReducer";
-import { isSudokuSolved } from "./sudokuGameReducer";
+import { createSudokuGameResult, isSudokuSolved } from "./sudokuGameReducer";
 import type { TSudokuBoard, TSudokuCell, TSudokuValue } from "../types/sudoku.types";
+import type { TSudokuGameIdentity, TSudokuGameResult } from "../types/sudokuGameRecord.types";
+import { createSudokuGameIdentity, getSudokuPuzzleId } from "./sudokuGameRecord";
 
 const GAME_STORAGE_KEY = "su4u.active-game";
 
 export type TSavedSudokuGame = {
-  version: 1;
+  version: 2;
   savedAt: number;
-  game: Omit<TSudokuGameState, "timerUpdatedAt">;
+  game: Omit<TSudokuGameState, "timerUpdatedAt" | "results">;
+  results: readonly TSudokuGameResult[];
 };
+
+type TLegacySudokuGame = Omit<TSavedSudokuGame["game"], "identity" | "mistakes" | "hintsUsed" | "totalActiveMilliseconds">;
+type TLegacySnapshot = { version: 1; savedAt: number; game: TLegacySudokuGame };
 
 type TSaveResult =
   | { status: "saved"; snapshot: string }
@@ -60,11 +66,7 @@ function isBoard(value: unknown): value is TSudokuBoard {
   return true;
 }
 
-function isSnapshot(value: unknown): value is TSavedSudokuGame {
-  if (!isRecord(value) || value.version !== 1 || !isNonnegativeNumber(value.savedAt)) {
-    return false;
-  }
-  const game = value.game;
+function isLegacyGame(game: unknown): game is TLegacySudokuGame {
   if (!isRecord(game) || !isBoard(game.board)) return false;
   if (!isNonnegativeNumber(game.elapsedMilliseconds)) return false;
   if (typeof game.notesMode !== "boolean" || typeof game.isPaused !== "boolean") return false;
@@ -86,6 +88,88 @@ function isSnapshot(value: unknown): value is TSavedSudokuGame {
   );
 }
 
+function isTimestamp(value: unknown): value is number {
+  return isNonnegativeNumber(value) && Number.isSafeInteger(value);
+}
+
+function isNullableTimestamp(value: unknown): value is number | null {
+  return value === null || isTimestamp(value);
+}
+
+function isMistakeCount(value: unknown): value is number | null {
+  return value === null || isTimestamp(value);
+}
+
+function isIdentity(value: unknown): value is TSudokuGameIdentity {
+  return isRecord(value) &&
+    typeof value.gameId === "string" && value.gameId.length > 0 && value.gameId.length <= 512 &&
+    typeof value.puzzleId === "string" && /^free-v1:[0-9]{81}:[1-9]{81}$/.test(value.puzzleId) &&
+    value.puzzleVersion === 1 && (value.mode === "normal" || value.mode === "hint") &&
+    isNullableTimestamp(value.startedAt);
+}
+
+function isHintCount(value: unknown, identity: TSudokuGameIdentity): value is number {
+  return isTimestamp(value) && value <= (identity.mode === "normal" ? 0 : 3);
+}
+
+function isResult(value: unknown): value is TSudokuGameResult {
+  return isRecord(value) && isIdentity(value.identity) &&
+    (value.difficulty === "easy" || value.difficulty === "medium" || value.difficulty === "hard") &&
+    (value.outcome === "completed" || value.outcome === "givenUp") &&
+    isNullableTimestamp(value.finishedAt) &&
+    (value.finishedAt === null || value.identity.startedAt === null || value.finishedAt >= value.identity.startedAt) &&
+    isNonnegativeNumber(value.elapsedMilliseconds) && isMistakeCount(value.mistakes) &&
+    (value.totalActiveMilliseconds === null || (
+      isNonnegativeNumber(value.totalActiveMilliseconds) && value.totalActiveMilliseconds >= value.elapsedMilliseconds
+    )) &&
+    isHintCount(value.hintsUsed, value.identity);
+}
+
+function isSnapshot(value: unknown): value is TSavedSudokuGame | TLegacySnapshot {
+  if (!isRecord(value) || !isTimestamp(value.savedAt) || !isLegacyGame(value.game)) return false;
+  if (value.version === 1) return true;
+  if (value.version !== 2) return false;
+  const game = value.game;
+  const fields: Record<string, unknown> = game;
+  const identity = fields.identity;
+  if (!isIdentity(identity) || !isMistakeCount(fields.mistakes)) return false;
+  if (fields.totalActiveMilliseconds !== null && (
+    !isNonnegativeNumber(fields.totalActiveMilliseconds) || fields.totalActiveMilliseconds < game.elapsedMilliseconds
+  )) return false;
+  if (!isHintCount(fields.hintsUsed, identity)) return false;
+  if (identity.puzzleId !== getSudokuPuzzleId(game.board)) return false;
+  if (!Array.isArray(value.results) || !value.results.every(isResult)) return false;
+  const results: TSudokuGameResult[] = value.results;
+  if (new Set(results.map((result) => result.identity.gameId)).size !== results.length) return false;
+  const result = results.find((entry) => entry.identity.gameId === identity.gameId);
+  if (!game.isCompleted) return result === undefined;
+  return result !== undefined && result.outcome === "completed" &&
+    result.identity.puzzleId === identity.puzzleId &&
+    result.identity.puzzleVersion === identity.puzzleVersion &&
+    result.identity.mode === identity.mode &&
+    result.identity.startedAt === identity.startedAt &&
+    result.difficulty === game.currentDifficulty && result.elapsedMilliseconds === game.elapsedMilliseconds &&
+    result.totalActiveMilliseconds === fields.totalActiveMilliseconds &&
+    result.mistakes === fields.mistakes && result.hintsUsed === fields.hintsUsed;
+}
+
+function migrateLegacyGame(snapshot: TLegacySnapshot): TSudokuGameState {
+  const puzzleId = getSudokuPuzzleId(snapshot.game.board);
+  const state: TSudokuGameState = {
+    ...snapshot.game,
+    // Deterministic migration gives competing readers the same identity.
+    identity: createSudokuGameIdentity(snapshot.game.board, `legacy:${snapshot.savedAt}:${puzzleId}`, null),
+    mistakes: null,
+    totalActiveMilliseconds: null,
+    hintsUsed: 0,
+    results: [],
+    timerUpdatedAt: null,
+  };
+  return state.isCompleted ? {
+    ...state, results: [createSudokuGameResult(state, "completed", null)],
+  } : state;
+}
+
 export function loadSudokuGame(storage?: Pick<Storage, "getItem">): TLoadResult {
   let text: string | null;
   try {
@@ -102,12 +186,15 @@ export function loadSudokuGame(storage?: Pick<Storage, "getItem">): TLoadResult 
     return { status: "invalid" };
   }
   if (!isSnapshot(snapshot)) return { status: "invalid" };
+  const state = snapshot.version === 1 ? migrateLegacyGame(snapshot) : {
+    ...snapshot.game, results: snapshot.results, timerUpdatedAt: null,
+  };
   return {
     status: "loaded",
     snapshot: text,
     state: {
-      ...snapshot.game,
-      isPaused: !snapshot.game.isCompleted,
+      ...state,
+      isPaused: !state.isCompleted,
       timerUpdatedAt: null,
     },
   };
@@ -120,17 +207,23 @@ export function saveSudokuGame(
   expectedSnapshot?: string | null,
 ): TSaveResult {
   const snapshot: TSavedSudokuGame = {
-    version: 1,
+    version: 2,
     savedAt,
     game: {
+      identity: state.identity,
+      mistakes: state.mistakes,
+      hintsUsed: state.hintsUsed,
       board: state.board,
       selectedCell: state.selectedCell,
       notesMode: state.notesMode,
       elapsedMilliseconds: state.elapsedMilliseconds,
+      totalActiveMilliseconds: state.totalActiveMilliseconds,
       isPaused: state.isPaused,
       isCompleted: state.isCompleted,
       currentDifficulty: state.currentDifficulty,
     },
+    // One storage write commits both progress and its ledger, avoiding partial results.
+    results: state.results,
   };
 
   try {

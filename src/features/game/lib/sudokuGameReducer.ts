@@ -1,4 +1,5 @@
-import { generateSudokuBoard } from "./sudokuGenerator";
+import { appendSudokuResult } from "./sudokuGameRecord";
+import type { TSudokuGameIdentity, TSudokuGameResult } from "../types/sudokuGameRecord.types";
 import type {
   TDifficulty,
   TSudokuBoard,
@@ -13,10 +14,15 @@ import {
 } from "./sudokuBoardState";
 
 export type TSudokuGameState = {
+  identity: TSudokuGameIdentity;
+  mistakes: number | null;
+  hintsUsed: number;
+  results: readonly TSudokuGameResult[];
   board: TSudokuBoard;
   selectedCell: TSudokuSelectedCell;
   notesMode: boolean;
   elapsedMilliseconds: number;
+  totalActiveMilliseconds: number | null;
   timerUpdatedAt: number | null;
   isPaused: boolean;
   isCompleted: boolean;
@@ -24,27 +30,54 @@ export type TSudokuGameState = {
 };
 
 export type TSudokuGameAction =
-  | { type: "boardGenerated"; difficulty: TDifficulty; board: TSudokuBoard }
-  | { type: "gameRestarted" }
+  | {
+      type: "boardGenerated"; difficulty: TDifficulty; board: TSudokuBoard;
+      identity: TSudokuGameIdentity; now: number; at: number;
+    }
+  | { type: "gameRestarted"; gameId: string; at: number; now: number }
   | { type: "toggleNotesMode" }
   | { type: "tickTimer"; now: number }
   | { type: "gamePaused"; now: number }
   | { type: "gameResumed"; now: number }
   | { type: "cellClicked"; row: number; col: number }
-  | { type: "numberEntered"; value: TSudokuValue };
+  | { type: "numberEntered"; value: TSudokuValue; at: number };
 
 export function createInitialSudokuGameState(
   difficulty: TDifficulty,
+  board: TSudokuBoard,
+  identity: TSudokuGameIdentity,
 ): TSudokuGameState {
   return {
-    board: generateSudokuBoard(difficulty),
+    identity,
+    mistakes: 0,
+    hintsUsed: 0,
+    results: [],
+    board,
     selectedCell: null,
     notesMode: false,
     elapsedMilliseconds: 0,
+    totalActiveMilliseconds: 0,
     timerUpdatedAt: null,
     isPaused: false,
     isCompleted: false,
     currentDifficulty: difficulty,
+  };
+}
+
+export function createSudokuGameResult(
+  state: TSudokuGameState,
+  outcome: TSudokuGameResult["outcome"],
+  finishedAt: number | null,
+): TSudokuGameResult {
+  return {
+    identity: state.identity,
+    difficulty: state.currentDifficulty,
+    outcome,
+    finishedAt: finishedAt === null ? null : Math.max(finishedAt, state.identity.startedAt ?? 0),
+    elapsedMilliseconds: state.elapsedMilliseconds,
+    totalActiveMilliseconds: state.totalActiveMilliseconds,
+    mistakes: state.mistakes,
+    hintsUsed: state.hintsUsed,
   };
 }
 
@@ -63,6 +96,9 @@ function updateTimer(state: TSudokuGameState, now: number): TSudokuGameState {
   return {
     ...state,
     elapsedMilliseconds: state.elapsedMilliseconds + timestamp - previous,
+    totalActiveMilliseconds: state.totalActiveMilliseconds === null
+      ? null
+      : state.totalActiveMilliseconds + timestamp - previous,
     timerUpdatedAt: timestamp,
   };
 }
@@ -72,29 +108,44 @@ export function sudokuGameReducer(
   action: TSudokuGameAction,
 ): TSudokuGameState {
   switch (action.type) {
-    case "boardGenerated":
+    case "boardGenerated": {
+      if (
+        action.identity.gameId === state.identity.gameId ||
+        state.results.some((result) => result.identity.gameId === action.identity.gameId)
+      ) return state;
+      const previous = state.isPaused || state.isCompleted ? state : updateTimer(state, action.now);
+      const results = state.isCompleted ? state.results : appendSudokuResult(
+        state.results, createSudokuGameResult(previous, "givenUp", action.at),
+      );
       return {
-        board: action.board,
-        selectedCell: null,
-        notesMode: false,
-        elapsedMilliseconds: 0,
-        timerUpdatedAt: null,
-        isPaused: false,
-        isCompleted: false,
-        currentDifficulty: action.difficulty,
+        ...createInitialSudokuGameState(action.difficulty, action.board, action.identity),
+        results,
       };
+    }
 
-    case "gameRestarted":
+    case "gameRestarted": {
+      if (state.isCompleted && (
+        action.gameId === state.identity.gameId ||
+        state.results.some((result) => result.identity.gameId === action.gameId)
+      )) return state;
+      const previous = state.isPaused || state.isCompleted ? state : updateTimer(state, action.now);
       return {
-        ...state,
+        ...previous,
+        identity: state.isCompleted
+          ? { ...state.identity, gameId: action.gameId, startedAt: action.at }
+          : state.identity,
+        mistakes: 0,
+        hintsUsed: 0,
         board: restartSudokuBoard(state.board),
         selectedCell: null,
         notesMode: false,
         elapsedMilliseconds: 0,
+        totalActiveMilliseconds: state.isCompleted ? 0 : previous.totalActiveMilliseconds,
         timerUpdatedAt: null,
         isPaused: false,
         isCompleted: false,
       };
+    }
 
     case "toggleNotesMode":
       if (state.isPaused) return state;
@@ -145,7 +196,7 @@ export function sudokuGameReducer(
     }
 
     case "numberEntered": {
-      if (state.isPaused || !state.selectedCell) return state;
+      if (state.isPaused || state.isCompleted || !state.selectedCell) return state;
 
       const { row, col } = state.selectedCell;
       const selectedBoardCell = state.board[row][col];
@@ -210,13 +261,20 @@ export function sudokuGameReducer(
 
       const isCompleted = isCorrectValue && isSudokuSolved(nextBoard);
 
-      return {
+      const nextState: TSudokuGameState = {
         ...state,
         board: nextBoard,
+        mistakes: !state.notesMode && !isCorrectValue && state.mistakes !== null
+          ? state.mistakes + 1
+          : state.mistakes,
         isCompleted,
         timerUpdatedAt: isCompleted ? null : state.timerUpdatedAt,
         selectedCell: state.selectedCell,
       };
+      return isCompleted ? {
+        ...nextState,
+        results: appendSudokuResult(state.results, createSudokuGameResult(nextState, "completed", action.at)),
+      } : nextState;
     }
 
     default:
