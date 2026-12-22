@@ -376,4 +376,74 @@ describe("useSudokuGame", () => {
     });
     expect(result.current.elapsedSeconds).toBe(0);
   });
+
+  it("persists a completion once across refresh and preserves it when starting another game", () => {
+    const first = renderHook(() => useSudokuGame());
+    const initial = loadSudokuGame();
+    if (initial.status !== "loaded") throw new Error("Expected initial save");
+    act(() => {
+      vi.advanceTimersByTime(600);
+      first.result.current.handlePause();
+    });
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+      first.result.current.handleResume();
+    });
+    act(() => {
+      vi.advanceTimersByTime(650);
+      first.result.current.handleCellClick(0, 0);
+      first.result.current.handleNumber(5);
+    });
+    const completed = loadSudokuGame();
+    if (completed.status !== "loaded") throw new Error("Expected completed save");
+    expect(completed.state.results).toHaveLength(1);
+    expect(completed.state.results[0]).toMatchObject({
+      identity: initial.state.identity,
+      outcome: "completed", elapsedMilliseconds: 1_250, mistakes: 0, hintsUsed: 0,
+      finishedAt: Date.now(),
+    });
+    first.rerender();
+    first.unmount();
+    const second = renderHook(() => useSudokuGame());
+    expect(loadSudokuGame()).toMatchObject({ status: "loaded", state: { results: completed.state.results } });
+    act(() => { second.result.current.handleGenerateBoard("hard"); });
+    const next = loadSudokuGame();
+    if (next.status !== "loaded") throw new Error("Expected new game save");
+    expect(next.state.identity.gameId).not.toBe(initial.state.identity.gameId);
+    expect(next.state.results).toEqual(completed.state.results);
+  });
+
+  it("keeps restart in the same game and records confirmed replacement as given up", () => {
+    const { result } = renderHook(() => useSudokuGame());
+    const initial = loadSudokuGame();
+    if (initial.status !== "loaded") throw new Error("Expected initial save");
+    act(() => {
+      vi.advanceTimersByTime(600);
+      result.current.handleRestartBoard();
+    });
+    expect(loadSudokuGame()).toMatchObject({
+      status: "loaded", state: { identity: initial.state.identity, mistakes: 0, results: [] },
+    });
+    act(() => {
+      vi.advanceTimersByTime(650);
+      result.current.handleGenerateBoard("hard");
+    });
+    const next = loadSudokuGame();
+    if (next.status !== "loaded") throw new Error("Expected replacement save");
+    expect(next.state.results).toHaveLength(1);
+    expect(next.state.results[0]).toMatchObject({
+      identity: initial.state.identity, outcome: "givenUp", elapsedMilliseconds: 650,
+      totalActiveMilliseconds: 1_250,
+    });
+  });
+
+  it("retains the current game and results when generating a replacement fails", () => {
+    const { result } = renderHook(() => useSudokuGame());
+    const snapshot = localStorage.getItem("su4u.active-game");
+    const board = result.current.board;
+    generateSudokuBoardMock.mockImplementationOnce(() => { throw new Error("Generation failed"); });
+    expect(() => result.current.handleGenerateBoard("hard")).toThrow("Generation failed");
+    expect(result.current.board).toBe(board);
+    expect(localStorage.getItem("su4u.active-game")).toBe(snapshot);
+  });
 });

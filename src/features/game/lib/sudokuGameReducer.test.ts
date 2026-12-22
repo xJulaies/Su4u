@@ -6,13 +6,19 @@ import {
 } from "./sudokuGameReducer";
 import { createTestBoard } from "../test/testBoards";
 import { getCompletedSudokuValues } from "./sudokuBoardState";
+import { createSudokuGameIdentity } from "./sudokuGameRecord";
 
 function createState(): TSudokuGameState {
   return {
+    identity: createSudokuGameIdentity(createTestBoard([{ row: 0, col: 0 }]), "game-1", 1_000),
+    mistakes: 0,
+    hintsUsed: 0,
+    results: [],
     board: createTestBoard([{ row: 0, col: 0 }]),
     selectedCell: null,
     notesMode: false,
     elapsedMilliseconds: 0,
+    totalActiveMilliseconds: 0,
     timerUpdatedAt: null,
     isPaused: false,
     isCompleted: false,
@@ -27,6 +33,7 @@ describe("sudokuGameReducer", () => {
       selectedCell: { row: 0, col: 0 },
       notesMode: true,
       elapsedMilliseconds: 30_000,
+      totalActiveMilliseconds: 30_000,
       timerUpdatedAt: null,
       isPaused: true,
     };
@@ -36,13 +43,24 @@ describe("sudokuGameReducer", () => {
       type: "boardGenerated",
       difficulty: "hard",
       board,
+      identity: createSudokuGameIdentity(board, "game-2", 2_000),
+      now: 30_000,
+      at: 2_000,
     });
 
     expect(nextState).toEqual({
+      identity: createSudokuGameIdentity(board, "game-2", 2_000),
+      mistakes: 0,
+      hintsUsed: 0,
+      results: [{
+        identity: state.identity, difficulty: "medium", outcome: "givenUp",
+        finishedAt: 2_000, elapsedMilliseconds: 30_000, totalActiveMilliseconds: 30_000, mistakes: 0, hintsUsed: 0,
+      }],
       board,
       selectedCell: null,
       notesMode: false,
       elapsedMilliseconds: 0,
+      totalActiveMilliseconds: 0,
       timerUpdatedAt: null,
       isPaused: false,
       isCompleted: false,
@@ -89,6 +107,9 @@ describe("sudokuGameReducer", () => {
 
     const restartedState = sudokuGameReducer(state, {
       type: "gameRestarted",
+      gameId: "unused",
+      at: 2_000,
+      now: 0,
     });
 
     expect(restartedState.board[0][0]).toMatchObject({
@@ -135,11 +156,11 @@ describe("sudokuGameReducer", () => {
       notesMode: true,
     };
     const withNote = sudokuGameReducer(selectedState, {
-      type: "numberEntered",
+      type: "numberEntered", at: 2_000,
       value: 5,
     });
     const withoutNote = sudokuGameReducer(withNote, {
-      type: "numberEntered",
+      type: "numberEntered", at: 2_000,
       value: 5,
     });
 
@@ -158,11 +179,11 @@ describe("sudokuGameReducer", () => {
       selectedCell: { row: 0, col: 0 },
     };
     const errorState = sudokuGameReducer(selectedState, {
-      type: "numberEntered",
+      type: "numberEntered", at: 2_000,
       value: 3,
     });
     const repeatedState = sudokuGameReducer(errorState, {
-      type: "numberEntered",
+      type: "numberEntered", at: 2_000,
       value: 3,
     });
 
@@ -176,7 +197,7 @@ describe("sudokuGameReducer", () => {
       isError: true,
     });
     const replacedState = sudokuGameReducer(repeatedState, {
-      type: "numberEntered",
+      type: "numberEntered", at: 2_000,
       value: 5,
     });
     expect(replacedState.board[0][0]).toMatchObject({
@@ -205,7 +226,7 @@ describe("sudokuGameReducer", () => {
 
     const nextState = sudokuGameReducer(
       { ...createState(), board, selectedCell: { row: 0, col: 0 } },
-      { type: "numberEntered", value: 5 },
+      { type: "numberEntered", at: 2_000, value: 5 },
     );
 
     expect(nextState.board[0][1].notes).toEqual([3]);
@@ -223,7 +244,7 @@ describe("sudokuGameReducer", () => {
 
     const nextState = sudokuGameReducer(
       { ...createState(), board, selectedCell: { row: 0, col: 0 } },
-      { type: "numberEntered", value: 3 },
+      { type: "numberEntered", at: 2_000, value: 3 },
     );
 
     expect(nextState.board[0][1].notes).toEqual([3]);
@@ -233,7 +254,7 @@ describe("sudokuGameReducer", () => {
     const state = createState();
 
     expect(
-      sudokuGameReducer(state, { type: "numberEntered", value: 5 }),
+      sudokuGameReducer(state, { type: "numberEntered", at: 2_000, value: 5 }),
     ).toBe(state);
   });
 
@@ -244,7 +265,7 @@ describe("sudokuGameReducer", () => {
     };
 
     const completedState = sudokuGameReducer(state, {
-      type: "numberEntered",
+      type: "numberEntered", at: 2_000,
       value: 5,
     });
 
@@ -261,12 +282,12 @@ describe("sudokuGameReducer", () => {
       selectedCell: { row: 0, col: 0 },
     };
     const solvedState = sudokuGameReducer(selectedState, {
-      type: "numberEntered",
+      type: "numberEntered", at: 2_000,
       value: 5,
     });
 
     expect(
-      sudokuGameReducer(solvedState, { type: "numberEntered", value: 3 }),
+      sudokuGameReducer(solvedState, { type: "numberEntered", at: 2_000, value: 3 }),
     ).toBe(solvedState);
   });
 
@@ -276,7 +297,7 @@ describe("sudokuGameReducer", () => {
     expect(getCompletedSudokuValues(state.board)).not.toContain(5);
     expect(getCompletedSudokuValues(state.board)).toContain(3);
     expect(
-      sudokuGameReducer(state, { type: "numberEntered", value: 3 }),
+      sudokuGameReducer(state, { type: "numberEntered", at: 2_000, value: 3 }),
     ).toBe(state);
   });
 
@@ -288,6 +309,7 @@ describe("sudokuGameReducer", () => {
     const state = {
       ...createState(),
       elapsedMilliseconds: 1_000,
+      totalActiveMilliseconds: 1_000,
       timerUpdatedAt: 1_000,
     };
     const paused = sudokuGameReducer(state, { type: "gamePaused", now: 1_250 });
@@ -295,6 +317,7 @@ describe("sudokuGameReducer", () => {
     expect(paused).toEqual({
       ...state,
       elapsedMilliseconds: 1_250,
+      totalActiveMilliseconds: 1_250,
       timerUpdatedAt: null,
       isPaused: true,
     });

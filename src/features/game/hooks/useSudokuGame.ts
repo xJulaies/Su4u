@@ -11,11 +11,14 @@ import {
 } from "../lib/sudokuBoardState";
 import { loadSudokuGame, saveSudokuGame } from "../lib/sudokuGameStorage";
 import type { TSudokuGameState } from "../lib/sudokuGameReducer";
+import { createSudokuGameIdentity } from "../lib/sudokuGameRecord";
 
 function restoreGame(saved: ReturnType<typeof loadSudokuGame>): TSudokuGameState {
-  return saved.status === "loaded"
-    ? saved.state
-    : createInitialSudokuGameState("medium");
+  if (saved.status === "loaded") return saved.state;
+  const board = generateSudokuBoard("medium");
+  return createInitialSudokuGameState(
+    "medium", board, createSudokuGameIdentity(board, crypto.randomUUID(), Date.now()),
+  );
 }
 
 export function useSudokuGame() {
@@ -152,15 +155,22 @@ export function useSudokuGame() {
   }
 
   function handleGenerateBoard(difficulty: TDifficulty) {
+    const now = performance.now();
+    const at = Date.now();
+    // Generate before dispatch so failure leaves the existing game and results intact.
+    const board = generateSudokuBoard(difficulty);
     dispatch({
       type: "boardGenerated",
       difficulty,
-      board: generateSudokuBoard(difficulty),
+      board,
+      identity: createSudokuGameIdentity(board, crypto.randomUUID(), Date.now()),
+      now,
+      at,
     });
   }
 
   function handleRestartBoard() {
-    dispatch({ type: "gameRestarted" });
+    dispatch({ type: "gameRestarted", gameId: crypto.randomUUID(), at: Date.now(), now: performance.now() });
   }
 
   function handleCellClick(row: number, col: number) {
@@ -173,7 +183,7 @@ export function useSudokuGame() {
 
   function handleNumber(value: TSudokuValue) {
     dispatch({ type: "tickTimer", now: performance.now() });
-    dispatch({ type: "numberEntered", value });
+    dispatch({ type: "numberEntered", value, at: Date.now() });
   }
 
   return {
