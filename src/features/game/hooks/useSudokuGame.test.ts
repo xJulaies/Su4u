@@ -155,6 +155,31 @@ describe("useSudokuGame", () => {
     expect(result.current.isPaused).toBe(false);
   });
 
+  it("keeps account-owned progress out of guest gameplay without overwriting it", () => {
+    const first = renderHook(() => useSudokuGame());
+    act(() => {
+      first.result.current.handleCellClick(0, 0);
+      first.result.current.handleNotesToggle();
+      first.result.current.handleNumber(5);
+    });
+    first.unmount();
+    const saved: unknown = JSON.parse(localStorage.getItem("su4u.active-game") ?? "null");
+    if (typeof saved !== "object" || saved === null) throw new Error("Expected save");
+    const accountSave = JSON.stringify({ ...saved, owner: "account" });
+    localStorage.setItem("su4u.active-game", accountSave);
+
+    const guest = renderHook(() => useSudokuGame());
+    expect(guest.result.current.hasLoadError).toBe(true);
+    expect(guest.result.current.board[0][0].notes).toEqual([]);
+    act(() => {
+      guest.result.current.handleCellClick(0, 0);
+      guest.result.current.handleNumber(5);
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    guest.unmount();
+    expect(localStorage.getItem("su4u.active-game")).toBe(accountSave);
+  });
+
   it.each(["{broken", '{"version":2,"game":{"progress":"keep"}}'])(
     "preserves unreadable saves through gameplay and page exit: %s",
     (snapshot) => {

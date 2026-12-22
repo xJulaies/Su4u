@@ -7,7 +7,8 @@ import { createSudokuGameIdentity, getSudokuPuzzleId } from "./sudokuGameRecord"
 const GAME_STORAGE_KEY = "su4u.active-game";
 
 export type TSavedSudokuGame = {
-  version: 2;
+  version: 3;
+  owner: "guest";
   savedAt: number;
   game: Omit<TSudokuGameState, "timerUpdatedAt" | "results">;
   results: readonly TSudokuGameResult[];
@@ -15,6 +16,7 @@ export type TSavedSudokuGame = {
 
 type TLegacySudokuGame = Omit<TSavedSudokuGame["game"], "identity" | "mistakes" | "hintsUsed" | "totalActiveMilliseconds">;
 type TLegacySnapshot = { version: 1; savedAt: number; game: TLegacySudokuGame };
+type TVersion2Snapshot = Omit<TSavedSudokuGame, "version" | "owner"> & { version: 2 };
 
 type TSaveResult =
   | { status: "saved"; snapshot: string }
@@ -125,10 +127,14 @@ function isResult(value: unknown): value is TSudokuGameResult {
     isHintCount(value.hintsUsed, value.identity);
 }
 
-function isSnapshot(value: unknown): value is TSavedSudokuGame | TLegacySnapshot {
-  if (!isRecord(value) || !isTimestamp(value.savedAt) || !isLegacyGame(value.game)) return false;
+function isSnapshot(value: unknown): value is TSavedSudokuGame | TLegacySnapshot | TVersion2Snapshot {
+  if (!isRecord(value) || !isTimestamp(value.savedAt)) return false;
+  // Legacy saves are guest data only when no conflicting owner is declared.
+  if ("owner" in value && value.owner !== "guest") return false;
+  if (value.version === 3 && value.owner !== "guest") return false;
+  if (!isLegacyGame(value.game)) return false;
   if (value.version === 1) return true;
-  if (value.version !== 2) return false;
+  if (value.version !== 2 && value.version !== 3) return false;
   const game = value.game;
   const fields: Record<string, unknown> = game;
   const identity = fields.identity;
@@ -207,7 +213,8 @@ export function saveSudokuGame(
   expectedSnapshot?: string | null,
 ): TSaveResult {
   const snapshot: TSavedSudokuGame = {
-    version: 2,
+    version: 3,
+    owner: "guest",
     savedAt,
     game: {
       identity: state.identity,

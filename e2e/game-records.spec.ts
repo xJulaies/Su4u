@@ -10,9 +10,9 @@ async function readGame(page: Page) {
   const text = await page.evaluate(() => localStorage.getItem("su4u.active-game"));
   const saved: unknown = JSON.parse(text ?? "null");
   if (
-    !isRecord(saved) || saved.version !== 2 || !isRecord(saved.game) ||
+    !isRecord(saved) || saved.version !== 3 || saved.owner !== "guest" || !isRecord(saved.game) ||
     !isRecord(saved.game.identity) || !Array.isArray(saved.results)
-  ) throw new Error("Expected a version 2 saved game");
+  ) throw new Error("Expected a version 3 guest save");
   const results: unknown[] = saved.results;
   return { identity: saved.game.identity, mistakes: saved.game.mistakes, results };
 }
